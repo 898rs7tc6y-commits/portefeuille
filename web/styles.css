@@ -234,3 +234,10 @@ details[open] summary::before { content: '▾ '; }
 }
 .field { grid-template-columns: minmax(0, 1fr); }
 .sheet .row .sub { white-space: normal; }
+details.perf-line > summary { list-style: none; }
+details.perf-line > summary::-webkit-details-marker { display: none; }
+details.perf-line > summary::before { content: none; }
+details.perf-line:not(:last-child) { border-bottom: 1px solid var(--line); }
+details.perf-line > summary.row { border-bottom: 0; }
+.row .sub.pos { color: var(--pos); }
+.row .sub.neg { color: var(--neg); }

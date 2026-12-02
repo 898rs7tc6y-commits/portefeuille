@@ -218,6 +218,7 @@ function applyImport(acc, txs, poss) {
     const k = convert(1, t.currency, accCur); // prix exprimé dans la devise du compte
     const price = t.unit_price * k, fees = t.fees * k;
     let p = findPosition(acc, t);
+    let realized = null;
     if (!p && t.side === 'buy') {
       p = { id: uid(), name: t.name, ticker: t.ticker, isin: t.isin, qty: 0, pru: 0, price };
       acc.positions.push(p);
@@ -229,11 +230,13 @@ function applyImport(acc, txs, poss) {
         p.pru = p.qty ? r4(cost / p.qty) : 0;
         if (!num(p.price)) p.price = r4(price);
       } else {
+        // Gain réalisé = (prix de vente − PRU) × quantité − frais, en devise du compte
+        realized = r4((price - num(p.pru)) * Math.min(t.quantity, num(p.qty)) - fees);
         p.qty = Math.max(0, num(p.qty) - t.quantity);
       }
       p.isin ||= t.isin; p.ticker ||= t.ticker;
     }
-    acc.transactions.push({ ...t, id: uid(), key });
+    acc.transactions.push({ ...t, id: uid(), key, ...(realized != null ? { realized } : {}) });
     known.add(key); added++;
   }
   for (const s of poss) {

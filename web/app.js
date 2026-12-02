@@ -156,10 +156,29 @@ function save() {
 function snapshotNetWorth() {
   const t = today();
   const total = round2(netWorth());
+  const it = investTotals();
+  const point = { date: t, total, inv: round2(it.value), cost: round2(it.cost) };
   const last = state.history[state.history.length - 1];
-  if (last && last.date === t) last.total = total;
-  else if (state.accounts.length) state.history.push({ date: t, total });
+  if (last && last.date === t) Object.assign(last, point);
+  else if (state.accounts.length) state.history.push(point);
   if (state.history.length > 1500) state.history = state.history.slice(-1500);
+}
+
+/** Valeur et coût d'achat (PRU × quantité) de tous les titres, en devise principale. */
+function investTotals() {
+  let value = 0, cost = 0;
+  for (const a of state.accounts) {
+    if (!(a.positions || []).length) continue;
+    value += toBase(positionsValue(a), a.currency);
+    cost += toBase(positionsCost(a), a.currency);
+  }
+  return { value, cost };
+}
+/** Total des gains réalisés lors des ventes importées, en devise principale. */
+function realizedGains() {
+  let g = 0;
+  for (const a of state.accounts) for (const t of a.transactions || []) if (t.side === 'sell' && t.realized != null) g += toBase(num(t.realized), a.currency);
+  return g;
 }
 
 /* ---------- Devises & taux de change ---------- */
@@ -303,7 +322,7 @@ function donutSVG(items, size = 140) {
   return `<svg class="chart" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Répartition">${arcs}</svg>`;
 }
 
-function lineSVG(points, { height = 150 } = {}) {
+function lineSVG(points, { height = 150, gid = 'lg' } = {}) {
   const W = 320, H = height, padL = 4, padR = 4, padT = 10, padB = 20;
   if (points.length < 2) {
     return `<div class="empty" style="padding:18px 0"><p>La courbe apparaîtra dès que vous aurez mis à jour vos comptes sur plusieurs jours.</p></div>`;
@@ -322,11 +341,11 @@ function lineSVG(points, { height = 150 } = {}) {
   const col = up ? 'var(--pos)' : 'var(--neg)';
   const lastX = X(x1), lastY = Y(ys[ys.length - 1]);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px" role="img" aria-label="Évolution du patrimoine">
-    <defs><linearGradient id="lg" x1="0" x2="0" y1="0" y2="1">
+    <defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
     </linearGradient></defs>
     <line class="grid" x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}"/>
-    <path d="${area}" fill="url(#lg)"/>
+    <path d="${area}" fill="url(#${gid})"/>
     <path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
     <circle cx="${lastX}" cy="${lastY}" r="3.5" fill="${col}"/>
     <text x="${padL}" y="${H - 4}">${esc(fmtShort.format(new Date(x0)))}</text>
@@ -431,14 +450,15 @@ function viewHome() {
     </div>` : ''}
 
     ${invested.length ? `
-    <div class="card">
-      <h2>Investissements</h2>
+    <div class="card" data-action="perf" style="cursor:pointer">
+      <h2 style="display:flex;justify-content:space-between">Investissements <span style="text-transform:none;letter-spacing:0;color:var(--accent);font-weight:500">Détails ›</span></h2>
       <div class="stats" style="grid-template-columns:1fr 1fr">
         <div><div class="muted" style="font-size:13px">Valeur des titres</div><div class="v">${money(pv, true)}</div></div>
         <div><div class="muted" style="font-size:13px">Plus/moins-value</div>
           <div class="v ${pv - pc >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(pv - pc))}</div>
           <div class="delta ${pv - pc >= 0 ? 'pos' : 'neg'}">${pc ? fmtPct.format((pv - pc) / pc) : ''}</div></div>
       </div>
+      ${perfWeekLine()}
     </div>` : ''}
 
     <div class="card tappable" data-goto="expenses" style="cursor:pointer">
@@ -1049,9 +1069,11 @@ function loadDemo() {
   state = s;
   // historique fictif sur 120 jours
   const final = netWorth();
+  const it = investTotals();
   for (let d = 120; d >= 1; d--) {
     const f = 1 - d * 0.0011 + Math.sin(d / 9) * 0.012;
-    state.history.push({ date: isoDate(addDays(now, -d)), total: round2(final * f) });
+    const fi = 1 - d * 0.0016 + Math.sin(d / 9) * 0.02;
+    state.history.push({ date: isoDate(addDays(now, -d)), total: round2(final * f), inv: round2(it.value * fi), cost: round2(it.cost) });
   }
   save(); render(); toast('Données d\'exemple chargées');
 }
@@ -1088,6 +1110,7 @@ $('#view').addEventListener('click', (e) => {
     case 'demo': loadDemo(); break;
     case 'fx': fxSheet(); break;
     case 'import': importChooserSheet(); break;
+    case 'perf': performanceSheet(); break;
   }
 });
 $('#sheet-backdrop').addEventListener('click', closeSheet);
