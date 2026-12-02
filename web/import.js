@@ -366,12 +366,11 @@ function apiKeySheet(after) {
 /** Import d'un fichier JSON de transactions (par ex. préparé par Claude dans le chat). */
 function pickTransactionsFile() {
   const input = document.createElement('input');
-  input.type = 'file'; input.accept = 'application/json,.json,.txt';
+  input.type = 'file'; input.accept = 'application/json,.json,.txt,text/plain';
   input.addEventListener('change', async () => {
     const f = input.files[0]; if (!f) return;
     try {
-      const data = normalizeImport(JSON.parse(await f.text()));
-      closeSheet(); reviewImportSheet(data, `Fichier « ${f.name} »`);
+      handleImportedJSON(JSON.parse(await f.text()), f.name);
     } catch (err) { toast(err instanceof SyntaxError ? 'Fichier JSON invalide' : err.message); }
   });
   input.click();

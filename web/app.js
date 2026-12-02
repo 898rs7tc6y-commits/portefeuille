@@ -876,7 +876,7 @@ function settingsSheet() {
       <div class="row" data-s="csv"><div class="badge">🧾</div><div class="main"><div class="title">Importer des dépenses (CSV)</div><div class="sub">Colonnes : date;montant;catégorie;note</div></div></div>
       <div class="row" data-s="reset"><div class="badge">🗑️</div><div class="main"><div class="title" style="color:var(--neg)">Tout effacer</div><div class="sub">Supprime toutes les données de cet appareil</div></div></div>
     </div>
-    <input type="file" class="file-input" accept="application/json,.json" data-file="json">
+    <input type="file" class="file-input" accept="application/json,.json,.txt,text/plain" data-file="json">
     <input type="file" class="file-input" accept=".csv,text/csv,text/plain" data-file="csv">
     <p class="muted" style="font-size:13px;margin:0">🔒 Vos données restent uniquement sur cet iPhone. Connexions Internet : taux de change de la BCE (aucune donnée personnelle envoyée) et, seulement si vous l'utilisez, l'import par IA (les fichiers choisis sont envoyés à Claude). Pensez à exporter une sauvegarde de temps en temps.</p>`;
   const { form } = openSheet('Réglages', body, {
@@ -907,12 +907,9 @@ function settingsSheet() {
   $('[data-file=json]', form).addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const data = JSON.parse(await f.text());
-      if (!Array.isArray(data.accounts)) throw new Error('format');
-      if (!confirm('Remplacer les données actuelles par cette sauvegarde ?')) return;
-      state = { ...defaultState(), ...data, settings: { ...defaultState().settings, ...(data.settings || {}) } };
-      save(); closeSheet(); render(); toast('Sauvegarde importée');
-    } catch { toast('Fichier invalide'); }
+      handleImportedJSON(JSON.parse(await f.text()), f.name);
+    } catch (err) { toast(err instanceof SyntaxError ? 'Fichier JSON invalide' : err.message); }
+    e.target.value = '';
   });
   $('[data-file=csv]', form).addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -986,6 +983,27 @@ function fxSheet() {
     toast(ok ? 'Taux mis à jour' : 'Pas de connexion : taux non mis à jour');
     if (ok) { closeSheet(); fxSheet(); } else { ev.target.disabled = false; ev.target.textContent = 'Actualiser'; }
   });
+}
+
+/** Restaure une sauvegarde complète (remplace toutes les données). */
+function restoreBackup(data) {
+  if (!confirm('Remplacer toutes les données de l\'app par cette sauvegarde ?')) return false;
+  state = { ...defaultState(), ...data, settings: { ...defaultState().settings, ...(data.settings || {}) } };
+  state.quotesCheckedAt = 0;
+  save(); closeSheet(); go('accounts'); toast('Sauvegarde importée');
+  if (typeof refreshQuotes === 'function') refreshRates(true).finally(() => refreshQuotes(true));
+  return true;
+}
+
+/** Accepte une sauvegarde complète ou un fichier de transactions, quel que soit le bouton utilisé. */
+function handleImportedJSON(data, name) {
+  if (data && Array.isArray(data.accounts)) return restoreBackup(data);
+  if (data && (Array.isArray(data.transactions) || Array.isArray(data.positions))) {
+    const d = normalizeImport(data);
+    closeSheet(); reviewImportSheet(d, `Fichier « ${name} »`);
+    return true;
+  }
+  throw new Error('Fichier non reconnu (ni sauvegarde, ni fichier de transactions)');
 }
 
 function exportJSON() {
