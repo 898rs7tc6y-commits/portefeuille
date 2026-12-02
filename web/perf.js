@@ -79,6 +79,7 @@ function performanceSheet() {
       <div style="padding:0 0 8px 12px;border-left:2px solid var(--line);margin-bottom:8px">
         <div class="sub muted" style="font-size:13px;padding-top:4px">Prix de revient (PRU) ${esc(fmtCur(num(p.pru), cur))} · investi ${esc(fmtCur(c, cur))}</div>
         ${buyRows || '<div class="sub muted" style="font-size:13px;padding:6px 0">Aucun achat importé pour cette ligne.</div>'}
+        <button type="button" class="btn secondary" data-sec="${esc(p.symbol || '')}" data-sec-name="${esc(p.name)}" style="margin-top:8px;padding:8px 12px;font-size:14px">📈 Voir la courbe du cours</button>
       </div>
     </details>`;
   };
@@ -90,17 +91,23 @@ function performanceSheet() {
       <div class="muted" style="font-size:14px">${cost ? `${pctSpan(latent, cost)} · ` : ''}valeur ${money(value, true)} pour ${money(cost, true)} investis</div>
       <div class="stats" style="margin-top:12px;grid-template-columns:1fr 1fr 1fr">
         <div><div class="muted" style="font-size:13px">Aujourd'hui</div><div class="v ${(todayChange() ?? 0) < 0 ? 'neg' : 'pos'}" style="font-size:18px">${todayChange() != null ? signedMoney(round2(todayChange())) : '—'}</div></div>
-        <div><div class="muted" style="font-size:13px">7 derniers jours</div><div class="v ${w && w.abs < 0 ? 'neg' : 'pos'}" style="font-size:18px">${w ? signedMoney(round2(w.abs)) : '—'}</div></div>
-        <div><div class="muted" style="font-size:13px">30 derniers jours</div><div class="v ${m && m.abs < 0 ? 'neg' : 'pos'}" style="font-size:18px">${m ? signedMoney(round2(m.abs)) : '—'}</div></div>
+        <div><div class="muted" style="font-size:13px">7 derniers jours</div><div data-w class="v ${w && w.abs < 0 ? 'neg' : 'pos'}" style="font-size:18px">${w ? signedMoney(round2(w.abs)) : '—'}</div></div>
+        <div><div class="muted" style="font-size:13px">30 derniers jours</div><div data-m class="v ${m && m.abs < 0 ? 'neg' : 'pos'}" style="font-size:18px">${m ? signedMoney(round2(m.abs)) : '—'}</div></div>
       </div>
       ${realized ? `<div class="muted" style="font-size:14px;margin-top:10px">Gains réalisés (ventes) : <strong class="${realized >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(realized))}</strong> · total ${signedMoney(round2(latent + realized))}</div>` : ''}
-      <div style="margin-top:12px">${lineSVG(pts, { gid: 'lg-perf' })}</div>
-      <div class="muted" style="font-size:12px">Courbe de la plus-value : un point par jour d'ouverture de l'app.</div>
+      ${pts.length >= 2 ? `<div style="margin-top:12px">${lineSVG(pts, { gid: 'lg-perf' })}</div>
+      <div class="muted" style="font-size:12px">Courbe de la plus-value : un point par jour d'ouverture de l'app.</div>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px">
         <span class="muted" style="font-size:13px">${esc(quotesLabel())}</span>
         <button type="button" class="btn secondary" data-refresh-quotes style="padding:8px 12px;font-size:14px">Actualiser</button>
       </div>
     </div>
+    <div class="field"><label>Évolution du portefeuille depuis le premier achat</label>
+      <div class="card" style="margin:0">
+        <div data-pf-head style="font-size:14px;min-height:20px"></div>
+        <div class="chart-box" id="pfchart" style="height:220px;margin-top:6px"></div>
+        <div class="muted" style="font-size:12px">— valeur · - - montant investi · ○ achats. Glissez le doigt sur la courbe.</div>
+      </div></div>
     <div class="field"><label>Lignes (${lines.length}) · touchez pour voir les achats</label>
       <div class="card" style="margin:0;padding:0 14px">${lines.map(lineHTML).join('') || '<div class="empty"><p>Aucune ligne.</p></div>'}</div></div>
     ${sells.length ? `<div class="field"><label>Ventes</label><div class="card" style="margin:0;padding:0 14px">${sells.map(({ a, t }) => `
@@ -108,6 +115,12 @@ function performanceSheet() {
         <div class="sub">${esc(fmtShort.format(parseISO(t.date)))} ${parseISO(t.date).getFullYear()} · ${fmtQty.format(t.quantity)} × ${esc(fmtCur(t.unit_price, t.currency))} · ${esc(a.name)}</div></div>
         <div class="amount">${t.realized != null ? `<span class="${t.realized >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(t.realized), a.currency || base())}</span>` : ''}</div></div>`).join('')}</div></div>` : ''}`;
   const { form } = openSheet('Performance', body, {});
+  mountPortfolioChart(form);
+  form.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sec]'); if (!b) return;
+    if (!b.dataset.sec) { toast('Cours pas encore suivi pour ce titre'); return; }
+    closeSheet(); securitySheet(b.dataset.sec, b.dataset.secName);
+  });
   $('[data-refresh-quotes]', form).addEventListener('click', async (e) => {
     e.target.disabled = true; e.target.textContent = '…';
     const n = await refreshQuotes(true);

@@ -75,6 +75,13 @@ npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile
 { "tickers": [ { "symbol": "CW8.PA", "isin": "LU1681043599", "name": "Amundi MSCI World", "aliases": ["ETF MSCI World"] } ] }
 ```
 
+## Marchés et courbes
+
+- Onglet **Marchés** : vos titres avec cours, variation du jour et mini-courbe ; fiche de chaque titre façon appli de courtage (courbe interactive 1M/6M/1A/5A, ronds aux dates d'achat, ligne du prix de revient, détail de chaque achat).
+- **Performance** : évolution du portefeuille reconstituée depuis le premier achat (valeur comparée au montant investi).
+- L'historique (5 ans de clôtures) des titres de `prices/tickers.json` est publié dans `web/history/` à chaque mise à jour des cours.
+- **Recherche de n'importe quelle action / ETF et cours du jour (1J, 1S)** : nécessite le relais gratuit `worker/cours-worker.js` (Cloudflare Workers). Déploiement : dash.cloudflare.com → Workers & Pages → Create → Worker → coller le fichier → Deploy, puis coller l'adresse `*.workers.dev` dans l'app (Réglages → Cours en direct). Le relais ne fait que rechercher des titres et renvoyer leurs cours (lecture seule).
+
 ## Import CSV des dépenses
 
 Une ligne par dépense, séparateur `;` ou `,` :

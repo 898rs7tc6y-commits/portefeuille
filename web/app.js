@@ -379,7 +379,7 @@ function legendHTML(items, total) {
 
 /* ---------- Navigation ---------- */
 
-const TITLES = { home: 'Accueil', accounts: 'Comptes', expenses: 'Dépenses', goals: 'Projets' };
+const TITLES = { home: 'Accueil', accounts: 'Comptes', markets: 'Marchés', expenses: 'Dépenses', goals: 'Projets' };
 let currentTab = 'home';
 let weekOffset = 0; // 0 = semaine en cours, -1 = précédente…
 
@@ -396,7 +396,7 @@ function render() {
   $('#btn-privacy').classList.toggle('on', !!state.settings.hideAmounts);
   missingRates.clear();
   const view = $('#view');
-  view.innerHTML = ({ home: viewHome, accounts: viewAccounts, expenses: viewExpenses, goals: viewGoals })[currentTab]();
+  view.innerHTML = ({ home: viewHome, accounts: viewAccounts, markets: viewMarkets, expenses: viewExpenses, goals: viewGoals })[currentTab]();
 }
 
 /* ---------- Vue : Accueil ---------- */
@@ -872,6 +872,7 @@ function settingsSheet() {
       <div class="row" data-s="import"><div class="badge">📥</div><div class="main"><div class="title">Importer une sauvegarde</div><div class="sub">Remplace les données actuelles</div></div></div>
       <div class="row" data-s="ai"><div class="badge">✨</div><div class="main"><div class="title">Importer des opérations avec l'IA</div><div class="sub">Relevés PDF ou captures PEA / Revolut</div></div></div>
       <div class="row" data-s="txfile"><div class="badge">📄</div><div class="main"><div class="title">Importer un fichier de transactions</div><div class="sub">Fichier .json préparé par Claude</div></div></div>
+      <div class="row" data-s="svc"><div class="badge">📡</div><div class="main"><div class="title">Cours en direct</div><div class="sub">${state.settings.quoteService ? 'Relais activé' : 'Non activé'} · recherche de toutes les actions et ETF</div></div></div>
       <div class="row" data-s="key"><div class="badge">🔑</div><div class="main"><div class="title">Clé API Claude</div><div class="sub">${getApiKey() ? 'Configurée' : 'Non configurée'} · nécessaire pour l'import IA</div></div></div>
       <div class="row" data-s="csv"><div class="badge">🧾</div><div class="main"><div class="title">Importer des dépenses (CSV)</div><div class="sub">Colonnes : date;montant;catégorie;note</div></div></div>
       <div class="row" data-s="reset"><div class="badge">🗑️</div><div class="main"><div class="title" style="color:var(--neg)">Tout effacer</div><div class="sub">Supprime toutes les données de cet appareil</div></div></div>
@@ -897,6 +898,7 @@ function settingsSheet() {
     if (act === 'ai') { closeSheet(); aiImportSheet(); return; }
     if (act === 'txfile') { pickTransactionsFile(); return; }
     if (act === 'key') { closeSheet(); apiKeySheet(); return; }
+    if (act === 'svc') { closeSheet(); serviceSheet(); return; }
     if (act === 'export') exportJSON();
     if (act === 'import') $('[data-file=json]', form).click();
     if (act === 'csv') $('[data-file=csv]', form).click();
@@ -1129,7 +1131,13 @@ $('#view').addEventListener('click', (e) => {
     case 'fx': fxSheet(); break;
     case 'import': importChooserSheet(); break;
     case 'perf': performanceSheet(); break;
+    case 'security': securitySheet(el.dataset.symbol, el.dataset.name, el.dataset.exchange || ''); break;
+    case 'service-help': e.preventDefault(); serviceSheet(); break;
   }
+});
+$('#view').addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-search-form]'); if (!f) return;
+  e.preventDefault(); runSearch(f.q.value, $('[data-search-results]'));
 });
 $('#sheet-backdrop').addEventListener('click', closeSheet);
 $('#btn-settings').addEventListener('click', settingsSheet);

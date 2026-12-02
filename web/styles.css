@@ -241,3 +241,10 @@ details.perf-line:not(:last-child) { border-bottom: 1px solid var(--line); }
 details.perf-line > summary.row { border-bottom: 0; }
 .row .sub.pos { color: var(--pos); }
 .row .sub.neg { color: var(--neg); }
+
+/* Marchés & courbes interactives */
+.tabbar { grid-template-columns: repeat(5, 1fr); }
+.chart-box { width: 100%; position: relative; user-select: none; -webkit-user-select: none; }
+.spark { width: 60px; flex: none; display: flex; align-items: center; }
+.chip:disabled { cursor: default; }
+[data-ranges] .chip { padding: 6px 12px; min-width: 44px; }
