@@ -1,8 +1,57 @@
 {
   "_info": "Titres dont les cours sont récupérés chaque jour de bourse (symboles Yahoo Finance : CW8.PA pour Paris, AAPL pour le Nasdaq…). Seuls les noms des titres figurent ici, jamais les quantités ni les montants.",
   "tickers": [
-    { "symbol": "AAPL", "isin": "US0378331005", "name": "Apple", "aliases": ["Apple Inc."] },
-    { "symbol": "NVDA", "isin": "US67066G1040", "name": "NVIDIA", "aliases": ["Nvidia", "NVIDIA Corp"] },
-    { "symbol": "TTWO", "isin": "US8740541094", "name": "Take-Two Interactive", "aliases": ["Take-Two", "Take Two Interactive"] }
+    {
+      "symbol": "AAPL",
+      "isin": "US0378331005",
+      "name": "Apple",
+      "aliases": [
+        "Apple Inc."
+      ]
+    },
+    {
+      "symbol": "NVDA",
+      "isin": "US67066G1040",
+      "name": "NVIDIA",
+      "aliases": [
+        "Nvidia",
+        "NVIDIA Corp"
+      ]
+    },
+    {
+      "symbol": "TTWO",
+      "isin": "US8740541094",
+      "name": "Take-Two Interactive",
+      "aliases": [
+        "Take-Two",
+        "Take Two Interactive"
+      ]
+    },
+    {
+      "symbol": "DCAM.PA",
+      "isin": "FR001400U5Q4",
+      "name": "Amundi PEA Monde (MSCI World) UCITS ETF Acc",
+      "aliases": [
+        "AMUNDI PEA MONDE MSCI World UCITS ETF Acc",
+        "Amundi PEA Monde"
+      ]
+    },
+    {
+      "symbol": "PSP5.PA",
+      "isin": "FR0011871128",
+      "name": "Amundi PEA S&P 500 UCITS ETF Acc",
+      "aliases": [
+        "Amundi PEA S&P 500"
+      ]
+    },
+    {
+      "symbol": "PAEEM.PA",
+      "isin": "FR0013412020",
+      "name": "Amundi PEA Emergent (MSCI Emerging) ESG Transition UCITS ETF",
+      "aliases": [
+        "Amundi PEA Emergent",
+        "Amundi PEA Emergent (MSCI Emerging) ESG Transition UCITS ETF"
+      ]
+    }
   ]
 }
