@@ -8,7 +8,7 @@ Application iPhone (PWA) pour suivre en un seul endroit :
 
 **Multi-devises** : chaque compte et chaque dépense a sa devise (USD, GBP, CHF…), avec l'équivalent dans la devise principale (EUR par défaut). Taux de référence BCE téléchargés automatiquement (via Frankfurter), modifiables à la main.
 
-Les données restent **uniquement sur l'appareil** (stockage local du navigateur). Aucun serveur, aucun compte. Fonctionne hors ligne (avec les derniers taux connus). La seule requête réseau sert à récupérer les taux de change ; aucune donnée personnelle n'est envoyée.
+Les données restent **uniquement sur l'appareil** (stockage local du navigateur). Aucun serveur, aucun compte. Fonctionne hors ligne (avec les derniers taux connus). Requêtes réseau : les taux de change (aucune donnée personnelle) et, seulement si vous l'utilisez, l'import par IA (les fichiers choisis sont envoyés à Anthropic pour analyse).
 
 ## Installer sur iPhone
 
@@ -27,6 +27,42 @@ cd web && python3 -m http.server 8000
 ```
 
 Régénérer les icônes : `node tools/make-icons.js` (nécessite Playwright).
+
+## Import des opérations (PEA, Revolut…)
+
+Onglet **Comptes → 📄 Importer des opérations** :
+
+- **Avec l'IA** : choisissez des relevés PDF ou des captures d'écran. Claude (modèle `claude-opus-5-5`, appelé directement depuis l'iPhone avec votre propre clé API Anthropic) en extrait les achats/ventes et les positions. Un écran de vérification permet de cocher les lignes avant de les ajouter. Le PRU est recalculé (moyenne pondérée, frais inclus) et les doublons sont détectés.
+- **Fichier de transactions (.json)** : même écran de vérification, à partir d'un fichier au format ci-dessous (par exemple préparé par Claude dans une conversation).
+
+La clé API est stockée uniquement sur l'appareil et n'est jamais incluse dans les sauvegardes.
+
+```json
+{
+  "broker": "Revolut",
+  "account_type": "cto",
+  "currency": "USD",
+  "transactions": [
+    { "date": "2026-11-05", "side": "buy", "name": "Apple", "ticker": "AAPL", "isin": "US0378331005",
+      "quantity": 2, "unit_price": 220.0, "fees": 1.0, "currency": "USD" }
+  ],
+  "positions": [
+    { "name": "Air Liquide", "ticker": "AI", "isin": "FR0000120073", "quantity": 12,
+      "average_price": 150.0, "current_price": 170.5, "currency": "EUR" }
+  ],
+  "notes": ""
+}
+```
+
+`account_type` : `pea`, `cto`, `crypto`, `av` ou `autre`. `side` : `buy` ou `sell`. Les `positions` (facultatives) remplacent la quantité, le PRU et le cours des lignes correspondantes.
+
+Le SDK Anthropic est intégré dans `web/vendor/` (bundle ESM de `@anthropic-ai/sdk@1.10.0`, chargé uniquement lors d'un import IA) :
+
+```sh
+npm i @anthropic-ai/sdk@1.10.0 esbuild
+echo 'export { default } from "@anthropic-ai/sdk";' > entry.js
+npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile=web/vendor/anthropic-sdk-1.10.0.js
+```
 
 ## Import CSV des dépenses
 

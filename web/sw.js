@@ -1,10 +1,11 @@
 // Service worker : met l'application en cache pour un fonctionnement hors ligne.
-const CACHE = 'portefeuille-v2';
+const CACHE = 'portefeuille-v3';
 const ASSETS = [
   './',
   'index.html',
   'styles.css',
   'app.js',
+  'import.js',
   'manifest.webmanifest',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',

@@ -222,3 +222,15 @@ details summary { list-style: none; }
 details summary::-webkit-details-marker { display: none; }
 details summary::before { content: '▸ '; }
 details[open] summary::before { content: '▾ '; }
+
+/* Empêche un <select> au texte long d'élargir la feuille */
+.form { grid-template-columns: minmax(0, 1fr); }
+.field, .field-row > * { min-width: 0; }
+.field select { text-overflow: ellipsis; }
+/* Cases à cocher natives (les champs texte ont appearance:none) */
+.field input[type=checkbox], input[type=checkbox] {
+  -webkit-appearance: checkbox; appearance: auto; width: 22px; height: 22px;
+  padding: 0; border: 0; flex: none; accent-color: var(--accent);
+}
+.field { grid-template-columns: minmax(0, 1fr); }
+.sheet .row .sub { white-space: normal; }

@@ -463,7 +463,8 @@ function viewAccounts() {
   if (!state.accounts.length) {
     return `<div class="card empty"><div style="font-size:40px">🏦</div>
       <p>Aucun compte pour l'instant.<br>Banques, livrets, PEA, Revolut, crypto…</p>
-      <button class="btn" data-action="add-account">Ajouter un compte</button></div>`;
+      <button class="btn" data-action="add-account">Ajouter un compte</button>
+      <p style="margin-top:12px"><button class="btn secondary" data-action="import">📄 Importer des relevés PEA / Revolut</button></p></div>`;
   }
   const groups = {};
   for (const a of state.accounts) (groups[a.type] ||= []).push(a);
@@ -476,6 +477,7 @@ function viewAccounts() {
   }).join('');
   return `<div class="card hero"><div class="label">Total des comptes</div><div class="big">${money(netWorth())}</div>
       <div class="muted" style="font-size:13px">Touchez un compte pour mettre à jour son solde.</div></div>
+    <button class="btn secondary block" data-action="import" style="margin-bottom:4px">📄 Importer des opérations (PDF, captures)</button>
     ${html}<button class="fab" data-action="add-account" aria-label="Ajouter un compte">+</button>`;
 }
 
@@ -624,7 +626,7 @@ function openSheet(title, body, { onSubmit, onDelete, submitLabel = 'Enregistrer
   sheet.hidden = false; $('#sheet-backdrop').hidden = false;
   document.body.style.overflow = 'hidden';
   const form = $('form', sheet);
-  const submit = (ev) => { ev?.preventDefault(); if (onSubmit(new FormData(form), form) !== false) closeSheet(); };
+  const submit = (ev) => { ev?.preventDefault(); if (!onSubmit) return; if (onSubmit(new FormData(form), form) !== false) closeSheet(); };
   form.addEventListener('submit', submit);
   $('[data-submit]', sheet)?.addEventListener('click', submit);
   $('[data-close]', sheet).addEventListener('click', closeSheet);
@@ -685,6 +687,10 @@ function accountForm(acc) {
         <button type="button" class="btn secondary" data-add-pos style="margin-top:6px">+ Ajouter une ligne</button>
         <div class="muted" style="font-size:12px;padding:4px">Valeur = quantité × cours. Mettez à jour le cours de temps en temps depuis votre appli bancaire.</div>
       </div>
+      ${(a.transactions || []).length ? `<details style="margin-top:8px"><summary class="muted" style="padding:4px;cursor:pointer">Historique des opérations importées (${a.transactions.length})</summary>
+        <div class="card" style="margin:8px 0 0;padding:0 14px">${a.transactions.slice().reverse().slice(0, 100).map((t) => `<div class="row">
+          <div class="main"><div class="title">${t.side === 'buy' ? '🟢 Achat' : '🔴 Vente'} · ${esc(t.name)}</div>
+          <div class="sub">${esc(t.date)} · ${t.quantity} × ${esc(fmtCur(t.unit_price, t.currency))}${t.fees ? ` · frais ${esc(fmtCur(t.fees, t.currency))}` : ''}</div></div></div>`).join('')}</div></details>` : ''}
     </div>`;
   const { sheet } = openSheet(isNew ? 'Nouveau compte' : 'Modifier le compte', body, {
     onSubmit(fd, form) {
@@ -844,12 +850,15 @@ function settingsSheet() {
       <div class="row" data-s="fx"><div class="badge">💱</div><div class="main"><div class="title">Taux de change</div><div class="sub">${esc(fxSourceLabel())}</div></div></div>
       <div class="row" data-s="export"><div class="badge">💾</div><div class="main"><div class="title">Exporter une sauvegarde</div><div class="sub">Fichier JSON à garder dans Fichiers / iCloud</div></div></div>
       <div class="row" data-s="import"><div class="badge">📥</div><div class="main"><div class="title">Importer une sauvegarde</div><div class="sub">Remplace les données actuelles</div></div></div>
+      <div class="row" data-s="ai"><div class="badge">✨</div><div class="main"><div class="title">Importer des opérations avec l'IA</div><div class="sub">Relevés PDF ou captures PEA / Revolut</div></div></div>
+      <div class="row" data-s="txfile"><div class="badge">📄</div><div class="main"><div class="title">Importer un fichier de transactions</div><div class="sub">Fichier .json préparé par Claude</div></div></div>
+      <div class="row" data-s="key"><div class="badge">🔑</div><div class="main"><div class="title">Clé API Claude</div><div class="sub">${getApiKey() ? 'Configurée' : 'Non configurée'} · nécessaire pour l'import IA</div></div></div>
       <div class="row" data-s="csv"><div class="badge">🧾</div><div class="main"><div class="title">Importer des dépenses (CSV)</div><div class="sub">Colonnes : date;montant;catégorie;note</div></div></div>
       <div class="row" data-s="reset"><div class="badge">🗑️</div><div class="main"><div class="title" style="color:var(--neg)">Tout effacer</div><div class="sub">Supprime toutes les données de cet appareil</div></div></div>
     </div>
     <input type="file" class="file-input" accept="application/json,.json" data-file="json">
     <input type="file" class="file-input" accept=".csv,text/csv,text/plain" data-file="csv">
-    <p class="muted" style="font-size:13px;margin:0">🔒 Vos données restent uniquement sur cet iPhone. La seule connexion Internet sert à télécharger les taux de change de la BCE : aucune donnée personnelle n'est envoyée. Pensez à exporter une sauvegarde de temps en temps.</p>`;
+    <p class="muted" style="font-size:13px;margin:0">🔒 Vos données restent uniquement sur cet iPhone. Connexions Internet : taux de change de la BCE (aucune donnée personnelle envoyée) et, seulement si vous l'utilisez, l'import par IA (les fichiers choisis sont envoyés à Claude). Pensez à exporter une sauvegarde de temps en temps.</p>`;
   const { form } = openSheet('Réglages', body, {
     onSubmit(fd) {
       const newBase = fd.get('baseCurrency') || base();
@@ -865,6 +874,9 @@ function settingsSheet() {
     const r = e.target.closest('[data-s]'); if (!r) return;
     const act = r.dataset.s;
     if (act === 'fx') { closeSheet(); fxSheet(); return; }
+    if (act === 'ai') { closeSheet(); aiImportSheet(); return; }
+    if (act === 'txfile') { pickTransactionsFile(); return; }
+    if (act === 'key') { closeSheet(); apiKeySheet(); return; }
     if (act === 'export') exportJSON();
     if (act === 'import') $('[data-file=json]', form).click();
     if (act === 'csv') $('[data-file=csv]', form).click();
@@ -1075,6 +1087,7 @@ $('#view').addEventListener('click', (e) => {
     case 'week-next': weekOffset = Math.min(0, weekOffset + 1); render(); break;
     case 'demo': loadDemo(); break;
     case 'fx': fxSheet(); break;
+    case 'import': importChooserSheet(); break;
   }
 });
 $('#sheet-backdrop').addEventListener('click', closeSheet);
