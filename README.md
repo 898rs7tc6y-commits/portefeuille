@@ -65,6 +65,16 @@ echo 'export { default } from "@anthropic-ai/sdk";' > entry.js
 npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile=web/vendor/anthropic-sdk-1.10.0.js
 ```
 
+## Cours automatiques
+
+À chaque mise en ligne et chaque jour de bourse (après la clôture de Paris puis de New York), le workflow `.github/workflows/pages.yml` exécute `tools/fetch-prices.mjs`. Ce script récupère le dernier cours des titres listés dans `prices/tickers.json` (Yahoo Finance) et publie `web/prices.json` avec l'application. À l'ouverture, l'app met à jour le cours des lignes correspondantes (par ISIN, symbole ou nom) et calcule la variation du jour.
+
+`prices/tickers.json` ne contient que les noms et symboles des titres, jamais les quantités ni les montants :
+
+```json
+{ "tickers": [ { "symbol": "CW8.PA", "isin": "LU1681043599", "name": "Amundi MSCI World", "aliases": ["ETF MSCI World"] } ] }
+```
+
 ## Import CSV des dépenses
 
 Une ligne par dépense, séparateur `;` ou `,` :

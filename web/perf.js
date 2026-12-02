@@ -27,6 +27,8 @@ function perfWeekLine() {
   const d = gainDelta(7);
   const r = realizedGains();
   const parts = [];
+  const td = todayChange();
+  if (td != null) parts.push(`Aujourd'hui : <strong class="${td >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(td))}</strong>`);
   if (d) parts.push(`Cette semaine : <strong class="${d.abs >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(d.abs))}</strong>`);
   if (r) parts.push(`Gains réalisés : <strong class="${r >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(r))}</strong>`);
   return parts.length ? `<div class="muted" style="font-size:13px;margin-top:10px">${parts.join(' · ')}</div>` : '';
@@ -86,13 +88,18 @@ function performanceSheet() {
       <div class="label">Plus-value latente</div>
       <div class="big ${latent >= 0 ? 'pos' : 'neg'}" style="font-size:32px">${signedMoney(round2(latent))}</div>
       <div class="muted" style="font-size:14px">${cost ? `${pctSpan(latent, cost)} · ` : ''}valeur ${money(value, true)} pour ${money(cost, true)} investis</div>
-      <div class="stats" style="margin-top:12px">
+      <div class="stats" style="margin-top:12px;grid-template-columns:1fr 1fr 1fr">
+        <div><div class="muted" style="font-size:13px">Aujourd'hui</div><div class="v ${(todayChange() ?? 0) < 0 ? 'neg' : 'pos'}" style="font-size:18px">${todayChange() != null ? signedMoney(round2(todayChange())) : '—'}</div></div>
         <div><div class="muted" style="font-size:13px">7 derniers jours</div><div class="v ${w && w.abs < 0 ? 'neg' : 'pos'}" style="font-size:18px">${w ? signedMoney(round2(w.abs)) : '—'}</div></div>
         <div><div class="muted" style="font-size:13px">30 derniers jours</div><div class="v ${m && m.abs < 0 ? 'neg' : 'pos'}" style="font-size:18px">${m ? signedMoney(round2(m.abs)) : '—'}</div></div>
       </div>
       ${realized ? `<div class="muted" style="font-size:14px;margin-top:10px">Gains réalisés (ventes) : <strong class="${realized >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(realized))}</strong> · total ${signedMoney(round2(latent + realized))}</div>` : ''}
       <div style="margin-top:12px">${lineSVG(pts, { gid: 'lg-perf' })}</div>
-      <div class="muted" style="font-size:12px">Courbe de la plus-value : un point par jour où vous mettez à jour vos cours (ou importez une capture).</div>
+      <div class="muted" style="font-size:12px">Courbe de la plus-value : un point par jour d'ouverture de l'app.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px">
+        <span class="muted" style="font-size:13px">${esc(quotesLabel())}</span>
+        <button type="button" class="btn secondary" data-refresh-quotes style="padding:8px 12px;font-size:14px">Actualiser</button>
+      </div>
     </div>
     <div class="field"><label>Lignes (${lines.length}) · touchez pour voir les achats</label>
       <div class="card" style="margin:0;padding:0 14px">${lines.map(lineHTML).join('') || '<div class="empty"><p>Aucune ligne.</p></div>'}</div></div>
@@ -100,5 +107,71 @@ function performanceSheet() {
       <div class="row"><div class="main"><div class="title">${esc(t.name)}</div>
         <div class="sub">${esc(fmtShort.format(parseISO(t.date)))} ${parseISO(t.date).getFullYear()} · ${fmtQty.format(t.quantity)} × ${esc(fmtCur(t.unit_price, t.currency))} · ${esc(a.name)}</div></div>
         <div class="amount">${t.realized != null ? `<span class="${t.realized >= 0 ? 'pos' : 'neg'}">${signedMoney(round2(t.realized), a.currency || base())}</span>` : ''}</div></div>`).join('')}</div></div>` : ''}`;
-  openSheet('Performance', body, {});
+  const { form } = openSheet('Performance', body, {});
+  $('[data-refresh-quotes]', form).addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = '…';
+    const n = await refreshQuotes(true);
+    closeSheet(); performanceSheet();
+    toast(n == null ? 'Cours indisponibles pour le moment' : n ? `${n} cours mis à jour` : 'Aucun titre suivi automatiquement pour l\'instant');
+  });
+}
+
+/* ---------- Cours automatiques (prices.json publié chaque jour de bourse) ---------- */
+
+const QUOTES_URL = './prices.json';
+const r4q = (n) => Math.round(n * 1e4) / 1e4;
+const up = (s) => String(s || '').trim().toUpperCase();
+
+function matchQuote(p, quotes) {
+  return quotes.find((q) => p.symbol && up(p.symbol) === up(q.symbol))
+    || quotes.find((q) => p.isin && q.isin && up(p.isin) === up(q.isin))
+    || quotes.find((q) => [q.name, ...(q.aliases || [])].some((n) => n && up(n) === up(p.name)))
+    || quotes.find((q) => p.ticker && up(p.ticker) === up(q.symbol));
+}
+
+/** Met à jour le cours des lignes à partir de prices.json. Renvoie le nombre de lignes mises à jour, ou null si indisponible. */
+async function refreshQuotes(force = false) {
+  if (!force && Date.now() - (state.quotesCheckedAt || 0) < 20 * 60 * 1000) return 0;
+  let j;
+  try {
+    const res = await fetch(`${QUOTES_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    j = await res.json();
+  } catch { return null; }
+  state.quotesCheckedAt = Date.now();
+  const quotes = Object.entries(j.quotes || {}).map(([symbol, q]) => ({ symbol, ...q })).filter((q) => num(q.price) > 0);
+  let n = 0;
+  for (const a of state.accounts) {
+    const cur = a.currency || base();
+    for (const p of a.positions || []) {
+      const q = matchQuote(p, quotes);
+      if (!q) continue;
+      const qCur = normCur(q.currency, cur);
+      if (qCur !== cur && !rateVsEUR(qCur)) continue; // taux de change pas encore connu
+      p.price = r4q(convert(num(q.price), qCur, cur));
+      p.prevClose = q.previousClose != null ? r4q(convert(num(q.previousClose), qCur, cur)) : null;
+      p.priceAt = q.time || j.updatedAt;
+      p.symbol = q.symbol;
+      n++;
+    }
+  }
+  if (quotes.length) state.quotesUpdatedAt = j.updatedAt;
+  save(); render();
+  return n;
+}
+
+/** Variation du jour des lignes suivies automatiquement, en devise principale. */
+function todayChange() {
+  let g = 0, any = false;
+  for (const a of state.accounts) for (const p of a.positions || []) {
+    if (p.prevClose == null || !num(p.price)) continue;
+    g += toBase(num(p.qty) * (num(p.price) - num(p.prevClose)), a.currency); any = true;
+  }
+  return any ? g : null;
+}
+
+function quotesLabel() {
+  if (!state.quotesUpdatedAt) return 'Cours saisis à la main';
+  const d = new Date(state.quotesUpdatedAt);
+  return `Cours automatiques du ${fmtShort.format(d)} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 }

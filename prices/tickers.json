@@ -1,0 +1,4 @@
+{
+  "_info": "Titres dont les cours sont récupérés chaque jour de bourse (symboles Yahoo Finance : CW8.PA pour Paris, AAPL pour le Nasdaq…). Seuls les noms des titres figurent ici, jamais les quantités ni les montants.",
+  "tickers": []
+}

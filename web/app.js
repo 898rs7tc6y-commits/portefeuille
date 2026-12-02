@@ -1120,9 +1120,12 @@ $('#btn-privacy').addEventListener('click', () => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 
-render();
-refreshRates();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRates(); });
+// Démarrage une fois tous les scripts chargés (import.js, perf.js)
+document.addEventListener('DOMContentLoaded', () => {
+  render();
+  refreshRates().finally(() => refreshQuotes());
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRates().finally(() => refreshQuotes()); });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});

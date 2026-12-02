@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # Jours de bourse, après la clôture de Paris (17h30) puis de New York (22h00, heure de Paris)
+    - cron: '47 16 * * 1-5'
+    - cron: '23 21 * * 1-5'
 
 permissions:
   contents: read
@@ -22,6 +26,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Récupérer les cours des titres
+        # Un échec ici ne bloque pas la mise en ligne de l'application
+        continue-on-error: true
+        run: |
+          node tools/fetch-prices.mjs
+          echo "Contrôle de l'accès à la source des cours (indice CAC 40) :"
+          node tools/fetch-prices.mjs --probe '^FCHI'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
