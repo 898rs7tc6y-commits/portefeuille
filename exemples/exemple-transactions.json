@@ -1,0 +1,11 @@
+{
+  "broker": "Revolut",
+  "account_type": "cto",
+  "currency": "USD",
+  "transactions": [
+    { "date": "2026-11-05", "side": "buy", "name": "Apple", "ticker": "AAPL", "isin": "US0378331005",
+      "quantity": 2, "unit_price": 220.0, "fees": 1.0, "currency": "USD" }
+  ],
+  "positions": [],
+  "notes": "Fichier d'exemple : 1 achat de 2 actions Apple. Vous pouvez le supprimer après l'essai."
+}
