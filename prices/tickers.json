@@ -1,4 +1,8 @@
 {
   "_info": "Titres dont les cours sont récupérés chaque jour de bourse (symboles Yahoo Finance : CW8.PA pour Paris, AAPL pour le Nasdaq…). Seuls les noms des titres figurent ici, jamais les quantités ni les montants.",
-  "tickers": []
+  "tickers": [
+    { "symbol": "AAPL", "isin": "US0378331005", "name": "Apple", "aliases": ["Apple Inc."] },
+    { "symbol": "NVDA", "isin": "US67066G1040", "name": "NVIDIA", "aliases": ["Nvidia", "NVIDIA Corp"] },
+    { "symbol": "TTWO", "isin": "US8740541094", "name": "Take-Two Interactive", "aliases": ["Take-Two", "Take Two Interactive"] }
+  ]
 }
