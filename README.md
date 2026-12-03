@@ -82,6 +82,10 @@ npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile
 - L'historique (5 ans de clôtures) des titres de `prices/tickers.json` est publié dans `web/history/` à chaque mise à jour des cours.
 - **Recherche de n'importe quelle action / ETF et cours du jour (1J, 1S)** : nécessite le relais gratuit `worker/cours-worker.js` (Cloudflare Workers). Déploiement : dash.cloudflare.com → Workers & Pages → Create → Worker → coller le fichier → Deploy, puis coller l'adresse `*.workers.dev` dans l'app (Réglages → Cours en direct). Le relais ne fait que rechercher des titres et renvoyer leurs cours (lecture seule).
 
+## Mise à jour des soldes
+
+Un fichier `{"balances": [{"account": "Westpac Choice", "cash": 14.00}]}` importé par n'importe quel bouton d'import met à jour le solde des comptes nommés, sans effacer le reste (historique, transactions).
+
 ## Import CSV des dépenses
 
 Une ligne par dépense, séparateur `;` ou `,` :

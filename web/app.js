@@ -998,14 +998,31 @@ function restoreBackup(data) {
 }
 
 /** Accepte une sauvegarde complète ou un fichier de transactions, quel que soit le bouton utilisé. */
+/** Met à jour les soldes (espèces) des comptes nommés, sans toucher au reste. */
+function applyBalances(list) {
+  const found = [], missing = [];
+  for (const x of list) {
+    const acc = state.accounts.find((a) => a.name.trim().toLowerCase() === String(x.account || '').trim().toLowerCase());
+    if (!acc) { missing.push(x.account); continue; }
+    found.push({ acc, cash: round2(num(x.cash)), currency: x.currency });
+  }
+  if (!found.length) throw new Error(`Compte introuvable : ${missing.join(', ')}`);
+  const msg = found.map((f) => `${f.acc.name} : ${fmtCur(num(f.acc.cash), f.acc.currency || base())} → ${fmtCur(f.cash, f.acc.currency || base())}`).join('\n');
+  if (!confirm(`Mettre à jour les soldes ?\n\n${msg}${missing.length ? `\n\nIgnorés (introuvables) : ${missing.join(', ')}` : ''}`)) return false;
+  for (const f of found) { f.acc.cash = f.cash; f.acc.updatedAt = Date.now(); }
+  save(); closeSheet(); go('accounts'); toast(`${found.length} solde${found.length > 1 ? 's' : ''} mis à jour`);
+  return true;
+}
+
 function handleImportedJSON(data, name) {
   if (data && Array.isArray(data.accounts)) return restoreBackup(data);
+  if (data && Array.isArray(data.balances)) return applyBalances(data.balances);
   if (data && (Array.isArray(data.transactions) || Array.isArray(data.positions))) {
     const d = normalizeImport(data);
     closeSheet(); reviewImportSheet(d, `Fichier « ${name} »`);
     return true;
   }
-  throw new Error('Fichier non reconnu (ni sauvegarde, ni fichier de transactions)');
+  throw new Error('Fichier non reconnu (ni sauvegarde, ni transactions, ni soldes)');
 }
 
 function exportJSON() {
