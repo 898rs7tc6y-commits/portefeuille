@@ -86,6 +86,10 @@ npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile
 
 Un fichier `{"balances": [{"account": "Westpac Choice", "cash": 14.00}]}` importé par n'importe quel bouton d'import met à jour le solde des comptes nommés, sans effacer le reste (historique, transactions).
 
+## Opérations en cours
+
+Chaque compte peut avoir de l'argent en attente (`pendingCash`) et des ordres de bourse en attente (`pendingOrders`). Ils ne comptent pas dans le patrimoine réel : l'accueil affiche le montant en attente et le total « réel + en cours ». Les boutons « Reçu » et « Exécuté » les font passer dans le réel. Dans un fichier d'import, une entrée de `balances` accepte `pending: [{label, amount}]`, `pending_orders: [...]`, ainsi que `type`/`institution` pour créer un compte et `remove: true` pour en supprimer un.
+
 ## Import CSV des dépenses
 
 Une ligne par dépense, séparateur `;` ou `,` :

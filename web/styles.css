@@ -248,3 +248,12 @@ details.perf-line > summary.row { border-bottom: 0; }
 .spark { width: 60px; flex: none; display: flex; align-items: center; }
 .chip:disabled { cursor: default; }
 [data-ranges] .chip { padding: 6px 12px; min-width: 44px; }
+
+/* Opérations en cours */
+.pending-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 4px 0 6px; padding: 8px 10px;
+  border-radius: 10px; background: color-mix(in srgb, var(--warn) 12%, transparent); font-size: 14px; cursor: pointer; }
+.row .sub.pending-sub { color: var(--warn); }
+.pending-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; }
+.mini-btn { border: 0; border-radius: 8px; padding: 5px 9px; font-size: 13px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+.mini-btn.danger { background: transparent; color: var(--neg); }
+.sheet .row .title { white-space: normal; }

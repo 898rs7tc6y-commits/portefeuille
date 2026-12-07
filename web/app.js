@@ -433,6 +433,7 @@ function viewHome() {
     <div class="card hero">
       <div class="label">Patrimoine total <span class="muted">· en ${esc(base())}</span></div>
       <div class="big">${money(total)}</div>
+      ${pendingHeroLine(total)}
       ${d30 ? `<div class="delta ${d30.abs >= 0 ? 'pos' : 'neg'}">${signedMoney(d30.abs)} (${fmtPct.format(d30.pct)}) <span class="muted" style="font-weight:400">depuis le ${esc(fmtShort.format(parseISO(d30.since)))}</span></div>` : '<div class="delta muted" style="font-weight:400">Mettez à jour vos soldes régulièrement pour suivre l\'évolution.</div>'}
       <div style="margin-top:12px">${lineSVG(state.history.slice(-180))}</div>
     </div>
@@ -495,7 +496,7 @@ function viewAccounts() {
     return `<div class="section-title"><h2>${esc(ACCOUNT_TYPES[t].label)}</h2><span class="muted">${money(sum, true)}</span></div>
       <div class="card" style="padding-top:4px;padding-bottom:4px">${list.map(accountRowHTML).join('')}</div>`;
   }).join('');
-  return `<div class="card hero"><div class="label">Total des comptes</div><div class="big">${money(netWorth())}</div>
+  return `<div class="card hero"><div class="label">Total des comptes</div><div class="big">${money(netWorth())}</div>${pendingHeroLine(netWorth())}
       <div class="muted" style="font-size:13px">Touchez un compte pour mettre à jour son solde.</div></div>
     <button class="btn secondary block" data-action="import" style="margin-bottom:4px">📄 Importer des opérations (PDF, captures)</button>
     ${html}<button class="fab" data-action="add-account" aria-label="Ajouter un compte">+</button>`;
@@ -518,7 +519,7 @@ function accountRowHTML(a) {
   return `<div class="row tappable" data-action="edit-account" data-id="${a.id}">
     <div class="badge">${t.emoji}</div>
     <div class="main"><div class="title">${esc(a.name)}</div><div class="sub">${sub}</div></div>
-    <div class="amount">${money(v, false, cur)}${equiv}${extra || (equiv ? '' : upd)}</div></div>`;
+    <div class="amount">${money(v, false, cur)}${equiv}${extra || (equiv ? '' : upd)}${pendingRowBadge(a)}</div></div>`;
 }
 
 /* ---------- Vue : Dépenses ---------- */
@@ -712,7 +713,9 @@ function accountForm(acc) {
           <div class="main"><div class="title">${t.side === 'buy' ? '🟢 Achat' : '🔴 Vente'} · ${esc(t.name)}</div>
           <div class="sub">${esc(t.date)} · ${t.quantity} × ${esc(fmtCur(t.unit_price, t.currency))}${t.fees ? ` · frais ${esc(fmtCur(t.fees, t.currency))}` : ''}</div></div></div>`).join('')}</div></details>` : ''}
     </div>`;
-  const { sheet } = openSheet(isNew ? 'Nouveau compte' : 'Modifier le compte', body, {
+  const nPend = (a.pendingCash || []).length + (a.pendingOrders || []).length;
+  const pendBtn = isNew ? '' : `<button type="button" class="btn secondary block" data-pending-open>⏳ Opérations en cours${nPend ? ` (${nPend})` : ''}</button>`;
+  const { sheet } = openSheet(isNew ? 'Nouveau compte' : 'Modifier le compte', pendBtn + body, {
     onSubmit(fd, form) {
       const name = String(fd.get('name') || '').trim();
       if (!name) { toast('Donnez un nom au compte'); return false; }
@@ -739,6 +742,7 @@ function accountForm(acc) {
       save(); render(); toast('Compte supprimé');
     },
   });
+  $('[data-pending-open]', sheet)?.addEventListener('click', () => { closeSheet(); pendingSheet(a.id); });
   const form = $('form', sheet);
   const curType = () => $('input[name=type]', sheet).value;
   // Équivalent en devise principale, mis à jour pendant la saisie
@@ -1008,19 +1012,32 @@ function applyBalances(list) {
       acc = { id: uid(), name: String(x.account).trim(), institution: String(x.institution || '').trim(), type: x.type,
         currency: normCur(x.currency, base()), cash: 0, positions: [], transactions: [], _new: true };
     }
+    if (x.remove) { if (acc && !acc._new) found.push({ acc, remove: true }); continue; }
     if (!acc) { missing.push(x.account); continue; }
-    found.push({ acc, cash: round2(num(x.cash)), currency: x.currency });
+    found.push({ acc, cash: x.cash == null ? null : round2(num(x.cash)), currency: x.currency,
+      pendingCash: Array.isArray(x.pending) ? normalizePendingCash(x.pending) : null,
+      pendingOrders: Array.isArray(x.pending_orders) ? normalizePendingOrders(x.pending_orders, acc.currency || base()) : null });
   }
   if (!found.length) throw new Error(`Compte introuvable : ${missing.join(', ')}`);
-  const msg = found.map((f) => f.acc._new
-    ? `${f.acc.name} (nouveau compte) : ${fmtCur(f.cash, f.acc.currency || base())}`
-    : `${f.acc.name} : ${fmtCur(num(f.acc.cash), f.acc.currency || base())} → ${fmtCur(f.cash, f.acc.currency || base())}`).join('\n');
+  const msg = found.map((f) => {
+    const cur = f.acc.currency || base();
+    if (f.remove) return `${f.acc.name} : compte supprimé`;
+    let line = f.cash == null ? f.acc.name : f.acc._new ? `${f.acc.name} (nouveau compte) : ${fmtCur(f.cash, cur)}` : `${f.acc.name} : ${fmtCur(num(f.acc.cash), cur)} → ${fmtCur(f.cash, cur)}`;
+    const pend = (f.pendingCash || []).reduce((s, x) => s + x.amount, 0);
+    if (f.pendingCash?.length) line += `\n   ⏳ en attente : ${pend >= 0 ? '+' : ''}${fmtCur(pend, cur)} (${f.pendingCash.length})`;
+    if (f.pendingOrders?.length) line += `\n   ⏳ ordre${f.pendingOrders.length > 1 ? 's' : ''} en attente : ${f.pendingOrders.map((o) => `${o.side === 'buy' ? 'achat' : 'vente'} ${o.name}`).join(', ')}`;
+    return line;
+  }).join('\n');
   if (!confirm(`Mettre à jour les soldes ?\n\n${msg}${missing.length ? `\n\nIgnorés (introuvables) : ${missing.join(', ')}` : ''}`)) return false;
   for (const f of found) {
-    f.acc.cash = f.cash; f.acc.updatedAt = Date.now();
+    if (f.remove) { state.accounts = state.accounts.filter((a) => a !== f.acc); continue; }
+    if (f.cash != null) f.acc.cash = f.cash;
+    if (f.pendingCash) f.acc.pendingCash = f.pendingCash;
+    if (f.pendingOrders) f.acc.pendingOrders = f.pendingOrders;
+    f.acc.updatedAt = Date.now();
     if (f.acc._new) { delete f.acc._new; state.accounts.push(f.acc); }
   }
-  save(); closeSheet(); go('accounts'); toast(`${found.length} solde${found.length > 1 ? 's' : ''} mis à jour`);
+  save(); closeSheet(); go('accounts'); toast(`${found.length} compte${found.length > 1 ? 's' : ''} mis à jour`);
   return true;
 }
 
@@ -1165,6 +1182,7 @@ $('#view').addEventListener('click', (e) => {
     case 'fx': fxSheet(); break;
     case 'import': importChooserSheet(); break;
     case 'perf': performanceSheet(); break;
+    case 'pending-all': pendingSheet(); break;
     case 'security': securitySheet(el.dataset.symbol, el.dataset.name, el.dataset.exchange || ''); break;
     case 'service-help': e.preventDefault(); serviceSheet(); break;
   }
