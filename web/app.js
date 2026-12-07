@@ -1002,26 +1002,43 @@ function restoreBackup(data) {
 function applyBalances(list) {
   const found = [], missing = [];
   for (const x of list) {
-    const acc = state.accounts.find((a) => a.name.trim().toLowerCase() === String(x.account || '').trim().toLowerCase());
+    let acc = state.accounts.find((a) => a.name.trim().toLowerCase() === String(x.account || '').trim().toLowerCase());
+    // Compte absent : créé s'il est décrit (type), sinon ignoré
+    if (!acc && x.type && ACCOUNT_TYPES[x.type] && x.account) {
+      acc = { id: uid(), name: String(x.account).trim(), institution: String(x.institution || '').trim(), type: x.type,
+        currency: normCur(x.currency, base()), cash: 0, positions: [], transactions: [], _new: true };
+    }
     if (!acc) { missing.push(x.account); continue; }
     found.push({ acc, cash: round2(num(x.cash)), currency: x.currency });
   }
   if (!found.length) throw new Error(`Compte introuvable : ${missing.join(', ')}`);
-  const msg = found.map((f) => `${f.acc.name} : ${fmtCur(num(f.acc.cash), f.acc.currency || base())} → ${fmtCur(f.cash, f.acc.currency || base())}`).join('\n');
+  const msg = found.map((f) => f.acc._new
+    ? `${f.acc.name} (nouveau compte) : ${fmtCur(f.cash, f.acc.currency || base())}`
+    : `${f.acc.name} : ${fmtCur(num(f.acc.cash), f.acc.currency || base())} → ${fmtCur(f.cash, f.acc.currency || base())}`).join('\n');
   if (!confirm(`Mettre à jour les soldes ?\n\n${msg}${missing.length ? `\n\nIgnorés (introuvables) : ${missing.join(', ')}` : ''}`)) return false;
-  for (const f of found) { f.acc.cash = f.cash; f.acc.updatedAt = Date.now(); }
+  for (const f of found) {
+    f.acc.cash = f.cash; f.acc.updatedAt = Date.now();
+    if (f.acc._new) { delete f.acc._new; state.accounts.push(f.acc); }
+  }
   save(); closeSheet(); go('accounts'); toast(`${found.length} solde${found.length > 1 ? 's' : ''} mis à jour`);
   return true;
 }
 
 function handleImportedJSON(data, name) {
   if (data && Array.isArray(data.accounts)) return restoreBackup(data);
-  if (data && Array.isArray(data.balances)) return applyBalances(data.balances);
-  if (data && (Array.isArray(data.transactions) || Array.isArray(data.positions))) {
+  let done = false;
+  if (data && Array.isArray(data.balances) && data.balances.length) {
+    if (!applyBalances(data.balances)) return false;
+    done = true;
+  }
+  // Un même fichier peut contenir des soldes puis des opérations
+  const hasOps = data && (Array.isArray(data.transactions) || Array.isArray(data.positions));
+  if (hasOps && (!done || (data.transactions || []).length || (data.positions || []).length)) {
     const d = normalizeImport(data);
     closeSheet(); reviewImportSheet(d, `Fichier « ${name} »`);
     return true;
   }
+  if (done) return true;
   throw new Error('Fichier non reconnu (ni sauvegarde, ni transactions, ni soldes)');
 }
 
