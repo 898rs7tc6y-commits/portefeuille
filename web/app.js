@@ -699,6 +699,8 @@ function accountForm(acc) {
       <div class="field"><label>Établissement</label><input name="institution" placeholder="ex. BNP, Revolut" value="${esc(a.institution)}"></div>
       <div class="field"><label>Devise</label><select name="currency">${currencyOptions(a.currency)}</select></div>
     </div>
+    <div class="field"><label>Application de la banque (bouton « Ouvrir »)</label><select name="app">${bankAppOptions(a)}</select>
+      <input name="appUrl" data-app-url placeholder="Lien de l'app ou du site (https://…)" value="${esc(a.appUrl || '')}" ${a.app === 'custom' ? '' : 'hidden'} style="margin-top:6px"></div>
     <div class="field"><label data-cash-label>${esc(cashLabel(a.type, a.currency))}</label>
       <input name="cash" inputmode="decimal" placeholder="0,00" value="${a.cash || a.cash === 0 ? String(a.cash).replace('.', ',') : ''}">
       <div class="muted equiv-live" data-equiv style="font-size:13px;padding-left:4px"></div></div>
@@ -714,7 +716,7 @@ function accountForm(acc) {
           <div class="sub">${esc(t.date)} · ${t.quantity} × ${esc(fmtCur(t.unit_price, t.currency))}${t.fees ? ` · frais ${esc(fmtCur(t.fees, t.currency))}` : ''}</div></div></div>`).join('')}</div></details>` : ''}
     </div>`;
   const nPend = (a.pendingCash || []).length + (a.pendingOrders || []).length;
-  const pendBtn = isNew ? '' : `<button type="button" class="btn secondary block" data-pending-open>⏳ Opérations en cours${nPend ? ` (${nPend})` : ''}</button>`;
+  const pendBtn = isNew ? '' : `<div class="acc-actions"><button type="button" class="btn secondary" data-pending-open>⏳ En cours${nPend ? ` (${nPend})` : ''}</button><button type="button" class="btn secondary" data-merge>🔗 Regrouper</button></div>`;
   const { sheet } = openSheet(isNew ? 'Nouveau compte' : 'Modifier le compte', pendBtn + body, {
     onSubmit(fd, form) {
       const name = String(fd.get('name') || '').trim();
@@ -723,6 +725,8 @@ function accountForm(acc) {
       a.institution = String(fd.get('institution') || '').trim();
       a.type = fd.get('type');
       a.currency = fd.get('currency') || base();
+      a.app = fd.get('app') === 'auto' ? undefined : fd.get('app');
+      a.appUrl = String(fd.get('appUrl') || '').trim();
       a.cash = round2(num(fd.get('cash')));
       a.positions = ACCOUNT_TYPES[a.type]?.invest ? [...form.querySelectorAll('.pos-edit')].map((row) => ({
         id: row.dataset.pid,
@@ -744,6 +748,8 @@ function accountForm(acc) {
     },
   });
   $('[data-pending-open]', sheet)?.addEventListener('click', () => { closeSheet(); pendingSheet(a.id); });
+  $('[data-merge]', sheet)?.addEventListener('click', () => { closeSheet(); mergeSheet(state.accounts.find((x) => x.id === a.id)); });
+  $('[name=app]', sheet).addEventListener('change', (ev) => { $('[data-app-url]', sheet).hidden = ev.target.value !== 'custom'; });
   const form = $('form', sheet);
   const curType = () => $('input[name=type]', sheet).value;
   // Équivalent en devise principale, mis à jour pendant la saisie
@@ -782,7 +788,8 @@ const fmtRate = (r) => new Intl.NumberFormat('fr-FR', { maximumSignificantDigits
 /* Dépense */
 function expenseForm(exp) {
   const isNew = !exp;
-  const e = exp ? { ...exp } : { id: uid(), date: today(), amount: '', category: 'courses', note: '', accountId: '', currency: state.settings.lastExpenseCurrency || base() };
+  const defAcc = exp ? null : defaultExpenseAccount();
+  const e = exp ? { ...exp } : { id: uid(), date: today(), amount: '', category: 'courses', note: '', accountId: defAcc?.id || '', currency: defAcc?.currency || state.settings.lastExpenseCurrency || base() };
   e.currency ||= base();
   const accOpts = state.accounts.filter((a) => !ACCOUNT_TYPES[a.type]?.invest);
   const body = `
@@ -794,9 +801,10 @@ function expenseForm(exp) {
     <div class="field"><label>Catégorie</label>${chipsHTML('category', EXPENSE_CATEGORIES, e.category)}</div>
     <div class="field-row">
       <div class="field"><label>Date</label><input type="date" name="date" value="${esc(e.date)}"></div>
-      <div class="field"><label>Payé avec</label><select name="accountId"><option value="">—</option>
+      <div class="field"><label>Payé avec</label><select name="accountId"><option value="">— (ne rien déduire)</option>
         ${accOpts.map((a) => `<option value="${a.id}" ${a.id === e.accountId ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
     </div>
+    <div class="muted" data-debit style="font-size:13px;margin-top:-6px;padding-left:4px"></div>
     <div class="field"><label>Note</label><input name="note" placeholder="ex. Carrefour, Uber, cinéma…" value="${esc(e.note)}"></div>`;
   const { form } = openSheet(isNew ? 'Nouvelle dépense' : 'Modifier la dépense', body, {
     onSubmit(fd) {
@@ -804,13 +812,21 @@ function expenseForm(exp) {
       if (amount <= 0) { toast('Montant invalide'); return false; }
       Object.assign(e, { amount, currency: fd.get('currency') || base(), category: fd.get('category'), date: fd.get('date') || today(), note: String(fd.get('note') || '').trim(), accountId: fd.get('accountId') || '' });
       state.settings.lastExpenseCurrency = e.currency;
+      // Débit du compte : on annule l'ancien débit (modification) puis on applique le nouveau
+      if (!isNew) revertExpenseDebit(state.expenses.find((x) => x.id === e.id));
+      delete e.debited;
+      applyExpenseDebit(e);
+      if (e.accountId) state.settings.lastExpenseAccount = e.accountId;
       if (isNew) { e.createdAt = Date.now(); state.expenses.push(e); }
       else state.expenses[state.expenses.findIndex((x) => x.id === e.id)] = e;
       // positionne la vue sur la semaine de la dépense
       weekOffset = Math.min(0, Math.round((weekStart(parseISO(e.date)) - weekStart(new Date())) / (7 * 86400000)));
       save(); render(); toast('Dépense enregistrée');
     },
-    onDelete: isNew ? null : () => { state.expenses = state.expenses.filter((x) => x.id !== e.id); save(); render(); },
+    onDelete: isNew ? null : () => {
+      revertExpenseDebit(state.expenses.find((x) => x.id === e.id));
+      state.expenses = state.expenses.filter((x) => x.id !== e.id); save(); render();
+    },
   });
   if (isNew) setTimeout(() => form.amount.focus(), 250);
   wireChips(form);
@@ -820,8 +836,18 @@ function expenseForm(exp) {
     if (cur === base()) { el.textContent = ''; return; }
     el.textContent = rateVsEUR(cur) ? `≈ ${fmtCur(toBase(amt, cur))}  ·  1 ${cur} = ${fmtRate(convert(1, cur, base()))} ${base()}` : `Taux ${cur} inconnu : actualisez les taux dans Réglages.`;
   };
-  form.amount.addEventListener('input', updateEquiv);
-  form.currency.addEventListener('change', updateEquiv);
+  // Aperçu du solde après la dépense
+  const updateDebit = () => {
+    const acc = state.accounts.find((a) => a.id === form.accountId.value), el = $('[data-debit]', form);
+    if (!acc) { el.textContent = ''; return; }
+    const cur = acc.currency || base(), amt = convert(num(form.amount.value), form.currency.value, cur);
+    const back = !isNew && exp.debited?.accountId === acc.id ? num(exp.debited.amount) : 0;
+    el.innerHTML = `Déduit de <strong>${esc(acc.name)}</strong> · solde après : <strong>${esc(fmtCur(num(acc.cash) + back - amt, cur))}</strong>`;
+  };
+  form.amount.addEventListener('input', () => { updateEquiv(); updateDebit(); });
+  form.currency.addEventListener('change', () => { updateEquiv(); updateDebit(); });
+  form.accountId.addEventListener('change', updateDebit);
+  setTimeout(updateDebit, 0);
   // Choisir le compte propose sa devise
   form.accountId.addEventListener('change', () => {
     const acc = state.accounts.find((a) => a.id === form.accountId.value);
@@ -1017,6 +1043,7 @@ function applyBalances(list) {
     if (!acc) { missing.push(x.account); continue; }
     found.push({ acc, cash: x.cash == null ? null : round2(num(x.cash)), currency: x.currency,
       pendingCash: Array.isArray(x.pending) ? normalizePendingCash(x.pending) : null,
+      institution: x.institution != null && !acc._new ? String(x.institution).trim() : null, app: x.app && (BANK_APPS[x.app] || x.app === 'none') ? x.app : null,
       pendingOrders: Array.isArray(x.pending_orders) ? normalizePendingOrders(x.pending_orders, acc.currency || base()) : null });
   }
   if (!found.length) throw new Error(`Compte introuvable : ${missing.join(', ')}`);
@@ -1034,6 +1061,8 @@ function applyBalances(list) {
     if (f.remove) { state.accounts = state.accounts.filter((a) => a !== f.acc); continue; }
     if (f.cash != null) f.acc.cash = f.cash;
     if (f.pendingCash) f.acc.pendingCash = f.pendingCash;
+    if (f.institution != null) f.acc.institution = f.institution;
+    if (f.app) f.acc.app = f.app;
     if (f.pendingOrders) f.acc.pendingOrders = f.pendingOrders;
     f.acc.updatedAt = Date.now();
     if (f.acc._new) { delete f.acc._new; state.accounts.push(f.acc); }
@@ -1045,6 +1074,10 @@ function applyBalances(list) {
 function handleImportedJSON(data, name) {
   if (data && Array.isArray(data.accounts)) return restoreBackup(data);
   let done = false;
+  if (data && Array.isArray(data.merge) && data.merge.length) {
+    if (!applyMerges(data.merge)) return false;
+    save(); done = true;
+  }
   if (data && Array.isArray(data.balances) && data.balances.length) {
     if (!applyBalances(data.balances)) return false;
     done = true;
@@ -1056,7 +1089,7 @@ function handleImportedJSON(data, name) {
     closeSheet(); reviewImportSheet(d, `Fichier « ${name} »`);
     return true;
   }
-  if (done) return true;
+  if (done) { closeSheet(); go('accounts'); toast('Comptes mis à jour'); return true; }
   throw new Error('Fichier non reconnu (ni sauvegarde, ni transactions, ni soldes)');
 }
 

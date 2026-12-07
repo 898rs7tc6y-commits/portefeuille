@@ -23,7 +23,8 @@ function shortName(n) {
  * Toucher une part la met en avant ; toucher le centre ou la même part la désélectionne.
  */
 function mountDonut(el, items, opts = {}) {
-  const fmt = opts.fmt || ((v) => fmtCur(v));
+  const cfmt = opts.centerFmt || ((v) => fmtCur(v, base(), true));
+  const cmoney = (v) => `<span class="money">${esc(cfmt(v))}</span>`;
   const list = items.filter((x) => x.value > 0);
   const total = list.reduce((s, x) => s + x.value, 0);
   const size = opts.size || 240, cx = size / 2, R = size / 2 - 10, r = R * 0.62;
@@ -59,8 +60,8 @@ function mountDonut(el, items, opts = {}) {
       p.style.opacity = on ? 1 : 0.35;
       p.style.transform = i === k ? `translate(${(Math.cos(s.mid) * 7).toFixed(1)}px, ${(Math.sin(s.mid) * 7).toFixed(1)}px)` : '';
     });
-    if (i == null) { c1.textContent = opts.centerTitle || 'Total'; c2.innerHTML = money(total, true); c3.textContent = `${list.length} élément${list.length > 1 ? 's' : ''}`; }
-    else { c1.textContent = list[i].label; c2.innerHTML = money(list[i].value, true); c3.textContent = fmtPct.format(list[i].value / total).replace('+', ''); }
+    if (i == null) { c1.textContent = opts.centerTitle || 'Total'; c2.innerHTML = cmoney(total); c3.textContent = `${list.length} élément${list.length > 1 ? 's' : ''}`; }
+    else { c1.textContent = list[i].label; c2.innerHTML = cmoney(list[i].value); c3.textContent = fmtPct.format(list[i].value / total).replace('+', ''); }
     opts.onSelect?.(i == null ? null : list[i], i);
   };
   svg.addEventListener('click', (e) => {
@@ -149,6 +150,7 @@ function accountDetailSheet(id) {
         <div style="font-size:30px;font-weight:700;letter-spacing:-.02em">${money(v, false, cur)}</div>
         ${cur !== base() ? `<div class="muted" style="font-size:14px">≈ ${money(vBase)}</div>` : ''}</div>
     </div>
+    ${bankAppButtonHTML(a)}
     <div class="acc-actions">
       <button type="button" class="btn secondary" data-edit>✏️ Modifier</button>
       <button type="button" class="btn" data-add>＋ Ajouter</button>
@@ -171,7 +173,7 @@ function accountDetailSheet(id) {
 
   const legendEl = $('[data-acc-legend]', form), selEl = $('[data-acc-sel]', form);
   const donut = mountDonut($('#accdonut', form), parts, {
-    fmt: donutFmt, centerTitle: invest ? 'Valeur du compte' : 'Patrimoine',
+    centerFmt: invest ? (x) => fmtCur(x, cur, true) : undefined, centerTitle: invest ? 'Valeur du compte' : 'Patrimoine',
     onSelect: (item, i) => {
       highlightLegend(legendEl, i);
       if (!item || !item.pos) { selEl.innerHTML = ''; return; }
@@ -189,6 +191,7 @@ function accountDetailSheet(id) {
     if (b) { closeSheet(); securitySheet(b.dataset.sec, b.dataset.secName); }
   });
   $('[data-edit]', form).addEventListener('click', () => { closeSheet(); accountForm(a); });
+  $('[data-open-app]', form)?.addEventListener('click', () => openBankApp(bankAppFor(a)));
   $('[data-open-pending]', form)?.addEventListener('click', () => { closeSheet(); pendingSheet(a.id); });
   $('[data-add]', form).addEventListener('click', () => { closeSheet(); accountAddSheet(a); });
 }

@@ -90,6 +90,12 @@ Un fichier `{"balances": [{"account": "Westpac Choice", "cash": 14.00}]}` import
 
 Chaque compte peut avoir de l'argent en attente (`pendingCash`) et des ordres de bourse en attente (`pendingOrders`). Ils ne comptent pas dans le patrimoine réel : l'accueil affiche le montant en attente et le total « réel + en cours ». Les boutons « Reçu » et « Exécuté » les font passer dans le réel. Dans un fichier d'import, une entrée de `balances` accepte `pending: [{label, amount}]`, `pending_orders: [...]`, ainsi que `type`/`institution` pour créer un compte et `remove: true` pour en supprimer un.
 
+## Dépenses, regroupement de comptes, applications bancaires
+
+- Une dépense « payée avec » un compte est déduite de son solde (convertie dans sa devise) ; la modifier ou la supprimer corrige le solde. Le dernier compte utilisé est proposé par défaut.
+- **Regrouper** deux comptes (fiche du compte → Modifier → 🔗 Regrouper) ou par fichier : `{"merge": [{"into": "Westpac", "accounts": ["Westpac Choice", "Westpac Saving"], "type": "courant"}]}`.
+- Bouton **« Ouvrir <banque> »** sur la fiche d'un compte : Revolut s'ouvre directement (`revolut://`) ; BoursoBank, Westpac et Crédit Agricole (Ma Banque) ouvrent leur fiche App Store, qui propose « Ouvrir » si l'app est installée. Application choisie dans le formulaire du compte (ou lien personnalisé).
+
 ## Import CSV des dépenses
 
 Une ligne par dépense, séparateur `;` ou `,` :
