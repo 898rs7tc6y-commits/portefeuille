@@ -438,8 +438,8 @@ function viewHome() {
       <div style="margin-top:12px">${lineSVG(state.history.slice(-180))}</div>
     </div>
 
-    <div class="card">
-      <h2>Répartition</h2>
+    <div class="card" data-action="allocation" style="cursor:pointer">
+      <h2 style="display:flex;justify-content:space-between">Répartition <span style="text-transform:none;letter-spacing:0;color:var(--accent);font-weight:500">Voir en grand ›</span></h2>
       <div class="donut-wrap">${donutSVG(alloc)}${legendHTML(alloc, total)}</div>
     </div>
 
@@ -635,10 +635,10 @@ function goalHTML(g) {
 
 /* ---------- Feuilles (formulaires) ---------- */
 
-function openSheet(title, body, { onSubmit, onDelete, submitLabel = 'Enregistrer' } = {}) {
+function openSheet(title, body, { onSubmit, onDelete, submitLabel = 'Enregistrer', closeLabel = 'Annuler' } = {}) {
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="grab"></div>
-    <div class="sheet-head"><button type="button" data-close>Annuler</button><h3>${esc(title)}</h3>
+    <div class="sheet-head"><button type="button" data-close>${esc(closeLabel)}</button><h3>${esc(title)}</h3>
       ${onSubmit ? `<button type="button" data-submit style="font-weight:600">OK</button>` : '<span style="width:50px"></span>'}</div>
     <form class="form" novalidate>${body}
       ${onSubmit ? `<button class="btn block" type="submit">${esc(submitLabel)}</button>` : ''}
@@ -735,6 +735,7 @@ function accountForm(acc) {
       if (isNew) state.accounts.push(a);
       else state.accounts[state.accounts.findIndex((x) => x.id === a.id)] = a;
       save(); render(); toast('Compte enregistré');
+      if (!isNew) setTimeout(() => accountDetailSheet(a.id), 60);
     },
     onDelete: isNew ? null : () => {
       state.accounts = state.accounts.filter((x) => x.id !== a.id);
@@ -1171,7 +1172,8 @@ $('#view').addEventListener('click', (e) => {
   const id = el.dataset.id;
   switch (el.dataset.action) {
     case 'add-account': accountForm(); break;
-    case 'edit-account': accountForm(state.accounts.find((a) => a.id === id)); break;
+    case 'edit-account': accountDetailSheet(id); break;
+    case 'allocation': allocationSheet(); break;
     case 'add-expense': expenseForm(); break;
     case 'edit-expense': expenseForm(state.expenses.find((x) => x.id === id)); break;
     case 'add-goal': goalForm(); break;

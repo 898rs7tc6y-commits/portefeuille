@@ -257,3 +257,24 @@ details.perf-line > summary.row { border-bottom: 0; }
 .mini-btn { border: 0; border-radius: 8px; padding: 5px 9px; font-size: 13px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
 .mini-btn.danger { background: transparent; color: var(--neg); }
 .sheet .row .title { white-space: normal; }
+
+/* Fromage interactif & fiches */
+.donut-big { position: relative; display: flex; justify-content: center; margin: 4px 0 10px; }
+.donut-big svg { max-width: 100%; height: auto; overflow: visible; }
+.donut-big .seg { cursor: pointer; transition: transform .2s ease, opacity .2s ease; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; padding: 0 70px; }
+.donut-center [data-c1] { font-size: 13px; line-height: 1.2; max-width: 130px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.donut-val { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.legend-tap .legend-item { padding: 8px 6px; border-radius: 10px; cursor: pointer; transition: background .15s; }
+.legend-tap .legend-item.on { background: var(--accent-soft); }
+.legend-item .li-label { min-width: 0; display: flex; flex-direction: column; }
+.legend-item .li-sub { font-size: 12px; color: var(--muted); }
+.legend-item .val { white-space: nowrap; }
+.chev { color: var(--muted); font-size: 18px; margin-left: 4px; }
+.acc-head { display: flex; gap: 12px; align-items: center; }
+.acc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acc-actions .btn { padding: 10px 12px; }
+.sel-card { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--bg); display: grid; gap: 4px; font-size: 15px; }
+.mini-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; padding: 3px 0; border-top: 1px solid var(--line); }
+.mini-row:first-of-type { border-top: 0; }
+.crumb { font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
