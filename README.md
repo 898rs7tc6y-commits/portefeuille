@@ -11,6 +11,8 @@ Application iPhone (PWA) pour suivre en un seul endroit :
 
 Les données restent **uniquement sur l'appareil** (stockage local du navigateur). Aucun serveur, aucun compte. Fonctionne hors ligne (avec les derniers taux connus). Requêtes réseau : les taux de change (aucune donnée personnelle) et, seulement si vous l'utilisez, l'import par IA (les fichiers choisis sont envoyés à Anthropic pour analyse).
 
+> Vous aidez quelqu'un avec Claude ? Voir [GUIDE-CLAUDE.md](GUIDE-CLAUDE.md) pour les formats de fichiers à préparer.
+
 ## Installer sur iPhone
 
 1. Activer GitHub Pages : *Settings → Pages → Source : GitHub Actions* (le workflow `.github/workflows/pages.yml` déploie le dossier `web/` à chaque push sur `main`).
