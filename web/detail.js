@@ -205,6 +205,7 @@ function accountAddSheet(a) {
     ${invest ? opt('import', '📄', 'Des opérations depuis un fichier', 'Fichier préparé par Claude') : ''}
     ${opt('pending', '⏳', 'Un montant en attente', 'Virement à recevoir, prélèvement à venir…')}
     ${!invest ? opt('expense', '🧾', 'Une dépense payée avec ce compte', 'Compte dans le budget de la semaine') : ''}
+    ${!invest ? opt('income', '💰', 'Un revenu reçu', 'Salaire, Uber, remboursement… ajouté au solde') : ''}
     ${opt('balance', '✏️', invest ? 'Modifier les espèces' : 'Modifier le solde', 'Saisir le montant actuel')}
   </div>`;
   const { form } = openSheet(`Ajouter · ${a.name}`, body, {});
@@ -217,7 +218,8 @@ function accountAddSheet(a) {
         if (k === 'pos') $('#sheet [data-add-pos]')?.click();
         else { const c = $('#sheet [name=cash]'); c?.focus(); c?.select?.(); }
       }, 80);
-    } else if (k === 'import') pickTransactionsFile();
+    } else if (k === 'income') incomeSheet(a);
+    else if (k === 'import') pickTransactionsFile();
     else if (k === 'pending') pendingSheet(a.id);
     else if (k === 'expense') {
       expenseForm();

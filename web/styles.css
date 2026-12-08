@@ -287,3 +287,15 @@ details.perf-line > summary.row { border-bottom: 0; }
 .open-app-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .open-app-text span { font-size: 12px; color: var(--muted); }
 .open-app-arrow { color: var(--accent); font-size: 18px; font-weight: 700; }
+
+/* Évolution du patrimoine */
+.bridge-row { display: grid; grid-template-columns: 1fr 34% auto; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.bridge-row:first-of-type { border-top: 0; }
+.bridge-row > span:first-child { white-space: nowrap; }
+.bridge-row.total { border-top: 2px solid var(--text); }
+.bridge-row:not(:has(.bridge-bar)) { grid-template-columns: 1fr auto; }
+.bridge-bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; display: block; }
+.bridge-bar > span { display: block; height: 100%; border-radius: 99px; }
+.bridge-row { grid-template-columns: minmax(0, 1fr) 26% auto; }
+.bridge-row > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.bridge-row > strong { text-align: right; white-space: nowrap; }

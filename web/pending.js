@@ -84,6 +84,7 @@ function pendingSheet(accId) {
     if (b.dataset.doneCash) {
       const { a, id } = find(b.dataset.doneCash); const x = a.pendingCash.find((y) => y.id === id);
       a.cash = round2(num(a.cash) + num(x.amount)); a.pendingCash = a.pendingCash.filter((y) => y !== x); a.updatedAt = Date.now();
+      logFlow(num(x.amount) >= 0 ? 'income' : 'outflow', a, x.amount, x.label);
       refresh(`${fmtCur(num(x.amount), a.currency || base())} ajouté au solde`);
     } else if (b.dataset.delCash) {
       const { a, id } = find(b.dataset.delCash);

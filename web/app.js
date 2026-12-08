@@ -124,6 +124,7 @@ function defaultState() {
     expenses: [],
     goals: [],
     history: [],
+    flows: [],
     fx: { date: '', fetchedAt: 0, rates: {} },
     settings: { weeklyBudget: 250, hideAmounts: false, baseCurrency: 'EUR', manualRates: {}, lastExpenseCurrency: '' },
   };
@@ -435,7 +436,8 @@ function viewHome() {
       <div class="big">${money(total)}</div>
       ${pendingHeroLine(total)}
       ${d30 ? `<div class="delta ${d30.abs >= 0 ? 'pos' : 'neg'}">${signedMoney(d30.abs)} (${fmtPct.format(d30.pct)}) <span class="muted" style="font-weight:400">depuis le ${esc(fmtShort.format(parseISO(d30.since)))}</span></div>` : '<div class="delta muted" style="font-weight:400">Mettez à jour vos soldes régulièrement pour suivre l\'évolution.</div>'}
-      <div style="margin-top:12px">${lineSVG(state.history.slice(-180))}</div>
+      <div style="margin-top:12px;cursor:pointer" data-action="nw-detail">${lineSVG(state.history.slice(-180))}
+        <div class="muted" style="font-size:12px;text-align:center;margin-top:2px">Touchez la courbe pour voir le détail ›</div></div>
     </div>
 
     <div class="card" data-action="allocation" style="cursor:pointer">
@@ -727,6 +729,7 @@ function accountForm(acc) {
       a.currency = fd.get('currency') || base();
       a.app = fd.get('app') === 'auto' ? undefined : fd.get('app');
       a.appUrl = String(fd.get('appUrl') || '').trim();
+      const oldCash = num(a.cash);
       a.cash = round2(num(fd.get('cash')));
       a.positions = ACCOUNT_TYPES[a.type]?.invest ? [...form.querySelectorAll('.pos-edit')].map((row) => ({
         id: row.dataset.pid,
@@ -738,6 +741,7 @@ function accountForm(acc) {
       a.updatedAt = Date.now();
       if (isNew) state.accounts.push(a);
       else state.accounts[state.accounts.findIndex((x) => x.id === a.id)] = a;
+      if (!isNew && Math.abs(a.cash - oldCash) >= 0.005) logFlow('adjust', a, a.cash - oldCash, `Solde modifié à la main`);
       save(); render(); toast('Compte enregistré');
       if (!isNew) setTimeout(() => accountDetailSheet(a.id), 60);
     },
@@ -1059,6 +1063,7 @@ function applyBalances(list) {
   if (!confirm(`Mettre à jour les soldes ?\n\n${msg}${missing.length ? `\n\nIgnorés (introuvables) : ${missing.join(', ')}` : ''}`)) return false;
   for (const f of found) {
     if (f.remove) { state.accounts = state.accounts.filter((a) => a !== f.acc); continue; }
+    if (f.cash != null && !f.acc._new && Math.abs(f.cash - num(f.acc.cash)) >= 0.005) logFlow('adjust', f.acc, f.cash - num(f.acc.cash), 'Mise à jour du solde (fichier)');
     if (f.cash != null) f.acc.cash = f.cash;
     if (f.pendingCash) f.acc.pendingCash = f.pendingCash;
     if (f.institution != null) f.acc.institution = f.institution;
@@ -1217,6 +1222,7 @@ $('#view').addEventListener('click', (e) => {
     case 'fx': fxSheet(); break;
     case 'import': importChooserSheet(); break;
     case 'perf': performanceSheet(); break;
+    case 'nw-detail': netWorthSheet(); break;
     case 'pending-all': pendingSheet(); break;
     case 'security': securitySheet(el.dataset.symbol, el.dataset.name, el.dataset.exchange || ''); break;
     case 'service-help': e.preventDefault(); serviceSheet(); break;

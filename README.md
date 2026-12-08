@@ -98,6 +98,10 @@ Chaque compte peut avoir de l'argent en attente (`pendingCash`) et des ordres de
 - **Regrouper** deux comptes (fiche du compte → Modifier → 🔗 Regrouper) ou par fichier : `{"merge": [{"into": "Westpac", "accounts": ["Westpac Choice", "Westpac Saving"], "type": "courant"}]}`.
 - Bouton **« Ouvrir <banque> »** sur la fiche d'un compte : Revolut s'ouvre directement (`revolut://`) ; BoursoBank, Westpac et Crédit Agricole (Ma Banque) ouvrent leur fiche App Store, qui propose « Ouvrir » si l'app est installée. Application choisie dans le formulaire du compte (ou lien personnalisé).
 
+## Évolution du patrimoine
+
+Toucher la courbe de l'accueil ouvre une vue détaillée : courbe interactive (Total / Liquidités / Bourse, 1S à Tout) et « Ce qui a fait bouger votre argent » sur la période (revenus, dépenses déduites, bourse, soldes modifiés, change). L'app tient un journal `state.flows` : revenus saisis (Compte → ＋ Ajouter → Un revenu reçu), montants en attente reçus, et modifications de solde (reclassables en revenu).
+
 ## Import CSV des dépenses
 
 Une ligne par dépense, séparateur `;` ou `,` :
