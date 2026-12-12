@@ -1,5 +1,5 @@
 // Service worker : met l'application en cache pour un fonctionnement hors ligne.
-const CACHE = 'portefeuille-v13';
+const CACHE = 'portefeuille-v14';
 const ASSETS = [
   './',
   'index.html',

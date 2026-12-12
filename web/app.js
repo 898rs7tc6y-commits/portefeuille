@@ -1045,7 +1045,10 @@ function applyBalances(list) {
     }
     if (x.remove) { if (acc && !acc._new) found.push({ acc, remove: true }); continue; }
     if (!acc) { missing.push(x.account); continue; }
-    found.push({ acc, cash: x.cash == null ? null : round2(num(x.cash)), currency: x.currency,
+    // Solde donné dans une autre devise que celle du compte (ex. espèces Revolut en € sur un compte en $) : converti
+    const xCur = normCur(x.currency, acc.currency || base());
+    const cashVal = x.cash == null ? null : round2(xCur !== (acc.currency || base()) ? convert(num(x.cash), xCur, acc.currency || base()) : num(x.cash));
+    found.push({ acc, cash: cashVal, currency: x.currency,
       pendingCash: Array.isArray(x.pending) ? normalizePendingCash(x.pending) : null,
       institution: x.institution != null && !acc._new ? String(x.institution).trim() : null, app: x.app && (BANK_APPS[x.app] || x.app === 'none') ? x.app : null,
       pendingOrders: Array.isArray(x.pending_orders) ? normalizePendingOrders(x.pending_orders, acc.currency || base()) : null });
@@ -1088,6 +1091,27 @@ function handleImportedJSON(data, name) {
     done = true;
   }
   // Un même fichier peut contenir des soldes puis des opérations
+  // Opérations qui nomment leur compte (« account ») : ajoutées directement à ce compte, sans écran de choix
+  const findAcc = (n) => state.accounts.find((a) => a.name.trim().toLowerCase() === String(n || '').trim().toLowerCase());
+  const direct = (data?.transactions || []).filter((t) => t.account && findAcc(t.account));
+  if (direct.length) {
+    const groups = new Map();
+    for (const t of direct) { const a = findAcc(t.account); if (!groups.has(a)) groups.set(a, []); groups.get(a).push(t); }
+    const lines = [...groups].map(([a, list]) => {
+      const known = new Set((a.transactions || []).map((x) => x.key));
+      const d = normalizeImport({ transactions: list, currency: a.currency });
+      const fresh = d.transactions.filter((t) => !known.has(txKey(t)));
+      return { a, fresh, dup: d.transactions.length - fresh.length };
+    });
+    const msg = lines.map(({ a, fresh, dup }) => `${a.name} : ${fresh.length ? fresh.map((t) => `${t.side === 'buy' ? 'achat' : 'vente'} ${fmtQty.format(t.quantity)} ${shortName(t.name)} à ${fmtCur(t.unit_price, t.currency)}`).join(', ') : 'rien de nouveau'}${dup ? ` (${dup} déjà importée${dup > 1 ? 's' : ''})` : ''}`).join('\n');
+    if (lines.some((l) => l.fresh.length)) {
+      if (!confirm(`Ajouter ces opérations ?\n\n${msg}`)) return done;
+      for (const { a, fresh } of lines) if (fresh.length) applyImport(a, fresh, []);
+      save();
+    }
+    done = true;
+    data = { ...data, transactions: (data.transactions || []).filter((t) => !direct.includes(t)) };
+  }
   const hasOps = data && (Array.isArray(data.transactions) || Array.isArray(data.positions));
   if (hasOps && (!done || (data.transactions || []).length || (data.positions || []).length)) {
     const d = normalizeImport(data);

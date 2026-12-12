@@ -67,6 +67,8 @@ Ce guide s'adresse à un assistant (Claude) qui aide une personne à tenir à jo
 - `positions` (facultatif) : état d'un portefeuille vu sur une capture (`name`, `ticker`, `isin`, `quantity`, `average_price`, `current_price`, `currency`) ; remplace quantité / PRU / cours des lignes correspondantes.
 - La personne choisit le compte de destination à l'import (ou un nouveau compte nommé d'après `broker`).
 - Un même fichier peut contenir `balances` **et** `transactions`.
+- Ajoute `"account": "<nom du compte>"` à une opération pour l'envoyer directement dans ce compte (sans écran de choix) : un seul fichier peut alors couvrir plusieurs comptes (PEA + Revolut…). Les opérations déjà importées sont ignorées.
+- Dans `balances`, si `currency` diffère de la devise du compte (ex. espèces Revolut affichées en € sur un compte en $), le montant est converti au taux du jour.
 
 ## 3. Regrouper des comptes
 
