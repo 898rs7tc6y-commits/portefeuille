@@ -243,7 +243,7 @@ details.perf-line > summary.row { border-bottom: 0; }
 .row .sub.neg { color: var(--neg); }
 
 /* Marchés & courbes interactives */
-.tabbar { grid-template-columns: repeat(5, 1fr); }
+.tabbar { grid-template-columns: repeat(6, 1fr); }
 .chart-box { width: 100%; position: relative; user-select: none; -webkit-user-select: none; }
 .spark { width: 60px; flex: none; display: flex; align-items: center; }
 .chip:disabled { cursor: default; }
@@ -299,3 +299,9 @@ details.perf-line > summary.row { border-bottom: 0; }
 .bridge-row { grid-template-columns: minmax(0, 1fr) 26% auto; }
 .bridge-row > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .bridge-row > strong { text-align: right; white-space: nowrap; }
+
+/* Prévision */
+.tabbar button { font-size: 10px; min-width: 0; }
+.tabbar button span { white-space: nowrap; }
+.row .mini-btn { flex: none; min-width: 34px; height: 34px; border-radius: 50%; padding: 0; font-size: 16px; }
+.row .amount .sub { white-space: nowrap; }

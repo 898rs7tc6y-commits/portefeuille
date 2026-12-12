@@ -380,7 +380,7 @@ function legendHTML(items, total) {
 
 /* ---------- Navigation ---------- */
 
-const TITLES = { home: 'Accueil', accounts: 'Comptes', markets: 'Marchés', expenses: 'Dépenses', goals: 'Projets' };
+const TITLES = { home: 'Accueil', accounts: 'Comptes', markets: 'Marchés', expenses: 'Dépenses', forecast: 'Prévision', goals: 'Projets' };
 let currentTab = 'home';
 let weekOffset = 0; // 0 = semaine en cours, -1 = précédente…
 
@@ -397,7 +397,7 @@ function render() {
   $('#btn-privacy').classList.toggle('on', !!state.settings.hideAmounts);
   missingRates.clear();
   const view = $('#view');
-  view.innerHTML = ({ home: viewHome, accounts: viewAccounts, markets: viewMarkets, expenses: viewExpenses, goals: viewGoals })[currentTab]();
+  view.innerHTML = ({ home: viewHome, accounts: viewAccounts, markets: viewMarkets, expenses: viewExpenses, forecast: () => viewForecast(), goals: viewGoals })[currentTab]();
 }
 
 /* ---------- Vue : Accueil ---------- */
@@ -1082,6 +1082,13 @@ function applyBalances(list) {
 function handleImportedJSON(data, name) {
   if (data && Array.isArray(data.accounts)) return restoreBackup(data);
   let done = false;
+  // Bloc « forecast » : données de l'onglet Prévision (boulots, semaines, dépenses fixes, dates cibles, phases)
+  if (data && data.forecast && typeof data.forecast === 'object' && typeof importForecast === 'function') {
+    if (!importForecast(data.forecast)) return false;
+    const others = ['merge', 'balances', 'transactions', 'positions'].some((k) => Array.isArray(data[k]) && data[k].length);
+    if (!others) { closeSheet(); go('forecast'); toast('Prévision importée'); return true; }
+    done = true;
+  }
   if (data && Array.isArray(data.merge) && data.merge.length) {
     if (!applyMerges(data.merge)) return false;
     save(); done = true;
@@ -1119,7 +1126,7 @@ function handleImportedJSON(data, name) {
     return true;
   }
   if (done) { closeSheet(); go('accounts'); toast('Comptes mis à jour'); return true; }
-  throw new Error('Fichier non reconnu (ni sauvegarde, ni transactions, ni soldes)');
+  throw new Error('Fichier non reconnu (ni sauvegarde, ni transactions, ni soldes, ni prévision)');
 }
 
 function exportJSON() {

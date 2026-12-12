@@ -80,6 +80,36 @@ Ce guide s'adresse à un assistant (Claude) qui aide une personne à tenir à jo
 
 Objet `{ "accounts": [...], "expenses": [], "goals": [], "history": [], "settings": {...} }`. À n'utiliser que pour un tout premier remplissage : l'historique des courbes est perdu.
 
+## 5. Onglet « Prévision » (revenus, dépenses fixes, épargne projetée)
+
+Un fichier avec une clé `forecast` remplit l'onglet **Prévision**. Tout est facultatif et **fusionné** avec l'existant (boulots, dépenses et dates cibles identifiés par leur nom ; semaines par leur lundi). Les montants sont dans la devise de la prévision.
+
+```json
+{
+  "forecast": {
+    "currency": "AUD",
+    "startAmount": 1000,
+    "jobs": [
+      { "name": "Bar", "emoji": "🍸", "rate": 38, "taxRate": 15, "withheld": true },
+      { "name": "Uber", "emoji": "🚗", "taxRate": 15, "withheld": false }
+    ],
+    "expenses": [ { "name": "Loyer", "emoji": "🏠", "amount": 300 } ],
+    "typical": { "Bar": { "hours": 25, "gross": 950 } },
+    "weeks": { "2026-12-14": { "Bar": { "hours": 20, "gross": 780 } } },
+    "milestones": [ { "name": "Départ voyage", "emoji": "✈️", "date": "2027-01-25", "needed": 3000 } ],
+    "phases": [ { "name": "Fermes", "emoji": "🌾", "from": "2027-02-08", "to": "2027-08-09", "income": 600, "expenses": 150 } ]
+  }
+}
+```
+
+- `startAmount` : argent de départ ; omis = somme des comptes « courant » et « épargne ».
+- `jobs` : `rate` = taux horaire brut moyen (facultatif), `taxRate` en %, `withheld` = impôt retenu par l'employeur (`false` = à mettre de côté soi-même, ex. Uber).
+- `weeks` : clé = date d'un jour de la semaine (ramenée au lundi), valeur = `{ "<boulot>": { hours, gross } }` (ou `{ "entries": {...}, "saved": 120 }` pour noter ce qui a été mis de côté). `gross` omis = `hours × rate`. Une semaine saisie remplace l'estimation : y mettre tous les boulots.
+- Ordre de prévision d'une semaine : saisie, sinon phase qui la couvre, sinon semaine type (`typical`).
+- `milestones` : dates cibles ; `needed` = montant à avoir à cette date (considéré comme dépensé ensuite).
+- `phases` : période avec un revenu **net** par semaine ; `expenses` omis = dépenses fixes habituelles.
+- Ne jamais inventer de montant : laisser vide ce que la personne n'a pas donné.
+
 ## Cours automatiques
 
 L'app met à jour seule le cours des titres listés dans `prices/tickers.json` de ce dépôt (symboles Yahoo Finance, ex. `CW8.PA`, `AAPL`). Pour un titre absent de cette liste, le cours se met à jour à la main dans l'app (Comptes → compte → Modifier). Pour avoir ses propres titres suivis automatiquement, la personne peut **forker ce dépôt** (GitHub → Fork), activer GitHub Pages (Settings → Pages → Source : GitHub Actions) et ajouter ses titres dans `prices/tickers.json` de son fork.

@@ -5,6 +5,7 @@ Application iPhone (PWA) pour suivre en un seul endroit :
 - **Patrimoine** : comptes bancaires, livrets, PEA, actions Revolut / CTO, assurance-vie, crypto — avec lignes (quantité, PRU, cours) et plus/moins-values, répartition et courbe d'évolution.
 - **Dépenses par semaine** : saisie rapide, budget hebdo, catégories, historique sur 8 semaines, import CSV.
 - **Performance** : plus-value latente et gains réalisés, courbe de la plus-value, variation sur 7 et 30 jours, détail de chaque achat (date, cours d'achat, évolution depuis).
+- **Prévision** : revenus par boulot et par semaine (heures, brut, impôt), dépenses fixes par semaine (loyer, location, courses…), semaine type, dates cibles (« combien aurai-je au 25 janvier ? »), phases (ex. 6 mois de ferme à revenu net fixe) et suivi de ce qui est mis de côté. Import possible par fichier (voir [GUIDE-CLAUDE.md](GUIDE-CLAUDE.md), section 5).
 - **Projets financiers** : objectif, échéance, épargne mensuelle nécessaire, suivi manuel ou lié au solde d'un compte.
 
 **Multi-devises** : chaque compte et chaque dépense a sa devise (USD, GBP, CHF…), avec l'équivalent dans la devise principale (EUR par défaut). Taux de référence BCE téléchargés automatiquement (via Frankfurter), modifiables à la main.
