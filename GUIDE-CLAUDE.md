@@ -103,11 +103,11 @@ Un fichier avec une clé `forecast` remplit l'onglet **Prévision**. Tout est fa
 ```
 
 - `startAmount` : argent de départ ; omis = somme des comptes « courant » et « épargne ».
-- `jobs` : `rate` = taux horaire brut moyen (facultatif), `taxRate` en %, `withheld` = impôt retenu par l'employeur (`false` = à mettre de côté soi-même, ex. Uber).
+- `jobs` : `rate` = taux horaire brut moyen (facultatif), `taxRate` en %, `withheld` = impôt retenu par l'employeur (`false` = le brut arrive sur le compte et l'impôt est payé plus tard, ex. Uber).
 - `weeks` : clé = date d'un jour de la semaine (ramenée au lundi), valeur = `{ "<boulot>": { hours, gross } }` (ou `{ "entries": {...}, "saved": 120 }` pour noter ce qui a été mis de côté). `gross` omis = `hours × rate`. Une semaine saisie remplace l'estimation : y mettre tous les boulots.
 - Ordre de prévision d'une semaine : saisie, sinon phase qui la couvre, sinon semaine type (`typical`).
 - `milestones` : dates cibles ; `needed` = montant à avoir à cette date (considéré comme dépensé ensuite).
-- `phases` : période avec un revenu **net** par semaine ; `expenses` omis = dépenses fixes habituelles.
+- `phases` : période avec un revenu par semaine **reçu sur le compte** ; `expenses` omis = dépenses fixes habituelles.
 - Ne jamais inventer de montant : laisser vide ce que la personne n'a pas donné.
 
 ## Cours automatiques

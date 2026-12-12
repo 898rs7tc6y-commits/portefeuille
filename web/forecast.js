@@ -89,7 +89,7 @@ function fcRows(entries) {
     const gross = fcGross(job, ent);
     if (!gross && !num(ent.hours)) continue;
     const tax = gross * Math.max(0, num(job.taxRate)) / 100;
-    rows.push({ job, hours: num(ent.hours), gross, tax, net: gross - tax });
+    rows.push({ job, hours: num(ent.hours), gross, tax, net: gross - tax, bank: job.withheld ? gross - tax : gross });
   }
   return rows;
 }
@@ -104,19 +104,20 @@ function fcWeekPlan(key) {
   const f = fcData();
   const w = f.weeks[key];
   const manual = fcRows(w?.entries);
-  let src, rows, phase = null, net, expenses = fcRecurring();
+  let src, rows, phase = null, net, bank, expenses = fcRecurring();
   if (manual.length) { src = 'saisie'; rows = manual; }
   else if ((phase = fcPhaseFor(key))) { src = 'phase'; rows = []; }
   else { src = 'type'; rows = fcRows(f.typical); }
-  if (src === 'phase') {
-    net = num(phase.income);
-    if (fcHasValue(phase.expenses)) expenses = num(phase.expenses);
-  } else net = rows.reduce((s, r) => s + r.net, 0);
   const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+  if (src === 'phase') {
+    net = bank = num(phase.income);
+    if (fcHasValue(phase.expenses)) expenses = num(phase.expenses);
+  } else { net = sum('net'); bank = sum('bank'); }
+  // impôt encore à payer plus tard sur les revenus non retenus (ex. Uber)
   const taxSet = rows.filter((r) => !r.job.withheld).reduce((s, r) => s + r.tax, 0);
   return {
     key, src, phase, rows, hours: sum('hours'), gross: sum('gross'), tax: sum('tax'),
-    net, taxSet, expenses, left: net - expenses, saved: w?.saved,
+    net, bank, taxSet, expenses, left: bank - expenses, saved: w?.saved,
   };
 }
 
@@ -168,7 +169,7 @@ function viewForecast() {
 
   // moyennes sur les 4 prochaines semaines
   const upcoming = [0, 1, 2, 3].map((i) => fcWeekPlan(isoDate(addDays(thisWeek, 7 * i))));
-  const avgNet = upcoming.reduce((s, w) => s + w.net, 0) / 4;
+  const avgBank = upcoming.reduce((s, w) => s + w.bank, 0) / 4;
   const avgLeft = upcoming.reduce((s, w) => s + w.left, 0) / 4;
   const taxToSet = upcoming.reduce((s, w) => s + w.taxSet, 0);
 
@@ -198,12 +199,12 @@ function viewForecast() {
   }
 
   const stats = `<div class="stats" style="margin-bottom:12px">
-    <div class="card"><div class="muted" style="font-size:13px">Revenu net / sem.</div><div class="v">${fcMoney(avgNet, true)}</div>
-      <div class="muted" style="font-size:12px">moyenne 4 sem.</div></div>
+    <div class="card"><div class="muted" style="font-size:13px">Sur le compte / sem.</div><div class="v">${fcMoney(avgBank, true)}</div>
+      <div class="muted" style="font-size:12px">moyenne 4 sem. (Uber en brut)</div></div>
     <div class="card"><div class="muted" style="font-size:13px">Reste / sem.</div><div class="v ${avgLeft < 0 ? 'neg' : ''}">${fcMoney(avgLeft, true)}</div>
       <div class="muted" style="font-size:12px">à mettre de côté, après ${fcMoney(fcRecurring(), true)} de dépenses</div></div>
   </div>
-  ${taxToSet > 0 ? `<div class="pending-line" style="margin-top:0;margin-bottom:12px"><span>🧾 Impôt à garder de côté (revenus non retenus)</span><strong>${fcMoney(taxToSet, true)}</strong></div>` : ''}
+  ${taxToSet > 0 ? `<div class="pending-line" style="margin-top:0;margin-bottom:12px"><span>🧾 Impôt à payer plus tard (Uber, 4 prochaines sem.)</span><strong>${fcMoney(taxToSet, true)}</strong></div>` : ''}
   ${savedWeeks.length ? `<div class="pending-line" style="margin-top:0;margin-bottom:12px"><span>✅ Déjà mis de côté (suivi)</span><strong>${fcMoney(savedTotal, true)}</strong></div>` : ''}`;
 
   const guide = configured ? '' : `<div class="card install-tip"><p><strong>Pour démarrer :</strong> 1) touchez « Semaine type » pour indiquer vos heures et gains habituels par boulot, 2) renseignez vos dépenses fixes par semaine plus bas, 3) ajoutez une date cible (ex. départ du 25 janvier).</p></div>`;
@@ -236,7 +237,7 @@ function viewForecast() {
 
   return `${hero}${stats}${guide}${milestones}${weeks}${phases}${jobs}${exps}
     <div style="text-align:center;margin:8px 0 16px"><button class="btn secondary" data-fc="settings">⚙︎ Réglages de la prévision</button></div>
-    <p class="muted" style="font-size:12px;text-align:center;margin:0 8px 12px">Estimation : la semaine en cours compte en entier, l'impôt est celui que vous indiquez par boulot, la retraite (super) payée par l'employeur n'est pas incluse.</p>`;
+    <p class="muted" style="font-size:12px;text-align:center;margin:0 8px 12px">Estimation : « sur le compte » = net pour les boulots avec impôt retenu, brut pour les autres (ex. Uber, impôt à payer plus tard). La semaine en cours compte en entier ; la retraite (super) payée par l'employeur n'est pas incluse.</p>`;
 }
 
 function fcMilestoneHTML(m) {
@@ -252,23 +253,27 @@ function fcMilestoneHTML(m) {
     <div class="amount">${fcMoney(m.avail, true)}<div class="sub">prévu</div></div></div>`;
 }
 
+const fcInt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const fcPlain = (n) => `<span class="money">${fcInt.format(n)}</span>`;
+
 function fcWeekRowHTML(key, isNow) {
   const w = fcWeekPlan(key);
   const isPast = key < fcWeekKey(new Date());
   const icon = w.src === 'saisie' ? '✍️' : w.src === 'phase' ? esc(w.phase.emoji || '🌾') : '🔮';
-  const bits = [];
-  if (isNow) bits.push('en cours');
-  if (w.src === 'phase') bits.push(esc(w.phase.name));
-  else if (w.src === 'type') bits.push('estimation');
-  if (w.hours) bits.push(esc(fcFmtH(w.hours)));
-  bits.push(`net ${fcMoney(w.net, true)}`);
+  const tag = [];
+  if (isNow) tag.push('en cours');
+  if (w.src === 'phase') tag.push(esc(w.phase.name));
+  else if (w.src === 'type') tag.push('estimation');
+  if (w.hours) tag.push(esc(fcFmtH(w.hours)));
+  const amounts = w.src === 'phase' ? `net ${fcPlain(w.net)}` : `brut ${fcPlain(w.gross)} · net ${fcPlain(w.net)}`;
   const done = fcHasValue(w.saved);
+  const rest = done ? `✓ ${fcPlain(num(w.saved))} mis de côté` : `reste ${fcPlain(w.left)}`;
   return `<div class="row tappable" data-fc="edit-week" data-key="${key}">
     <div class="badge">${icon}</div>
     <div class="main"><div class="title">S${isoWeekNumber(parseISO(key))} <span class="muted" style="font-weight:400;font-size:13px">${esc(fcWeekRange(key))}</span></div>
-      <div class="sub">${bits.join(' · ')}</div></div>
-    <div class="amount ${w.left < 0 ? 'neg' : ''}">${fcMoney(w.left, true)}
-      <div class="sub ${done ? 'pos' : ''}">${done ? `✓ ${fcMoney(num(w.saved), true)}` : 'reste'}</div></div>
+      <div class="sub">${amounts}</div>
+      <div class="sub ${done ? 'pos' : w.left < 0 ? 'neg' : ''}">${[rest, ...tag].join(' · ')}</div></div>
+    <div class="amount">${fcMoney(w.bank, true)}<div class="sub">sur le compte</div></div>
     ${(isPast || isNow) ? `<button class="mini-btn" data-fc="toggle-saved" data-key="${key}" aria-label="Marquer comme mis de côté">${done ? '✓' : '○'}</button>` : ''}</div>`;
 }
 
@@ -292,7 +297,7 @@ function fcJobHTML(j) {
   const bits = [];
   if (t && num(t.hours)) bits.push(esc(fcFmtH(num(t.hours))) + '/sem.');
   if (g) bits.push(`${fcMoney(g, true)} brut`);
-  bits.push(`impôt ${esc(num(j.taxRate))} %${j.withheld ? '' : ' (à provisionner)'}`);
+  bits.push(`impôt ${esc(num(j.taxRate))} %${j.withheld ? '' : ' (non retenu)'}`);
   return `<div class="row tappable" data-fc="edit-job" data-id="${j.id}">
     <div class="badge">${esc(j.emoji || '💼')}</div>
     <div class="main"><div class="title">${esc(j.name)}</div><div class="sub">${bits.join(' · ')}</div></div>
@@ -323,9 +328,9 @@ function fcJobForm(job) {
     </div>
     <div class="field"><label>Impôt</label><select name="withheld">
       <option value="1" ${j.withheld ? 'selected' : ''}>Retenu par l'employeur (déjà déduit du virement)</option>
-      <option value="0" ${!j.withheld ? 'selected' : ''}>À provisionner (je le paie moi-même)</option>
+      <option value="0" ${!j.withheld ? 'selected' : ''}>Non retenu (je le paie moi-même plus tard)</option>
     </select></div>
-    <p class="muted" style="font-size:13px;margin:0">Avec un visa Working Holiday en Australie, l'employeur retient 15 % dès le premier dollar. Pour Uber, mettez le même pourcentage de côté.</p>`;
+    <p class="muted" style="font-size:13px;margin:0">Avec un visa Working Holiday en Australie, l'employeur retient 15 % dès le premier dollar. Pour Uber, le brut arrive sur le compte et l'impôt reste à payer plus tard.</p>`;
   const { form } = openSheet(isNew ? 'Nouveau boulot' : 'Modifier le boulot', body, {
     onSubmit(fd) {
       const name = String(fd.get('name') || '').trim();
@@ -403,7 +408,7 @@ function fcPhaseForm(ph) {
       <div class="field"><label>Début</label><input type="date" name="from" value="${esc(p.from)}"></div>
       <div class="field"><label>Fin</label><input type="date" name="to" value="${esc(p.to)}"></div>
     </div>
-    <div class="field"><label>Revenu net par semaine (${esc(sym(f.currency))})</label><input name="income" inputmode="decimal" placeholder="0" value="${fcDec(p.income)}"></div>
+    <div class="field"><label>Revenu reçu sur le compte par semaine (${esc(sym(f.currency))})</label><input name="income" inputmode="decimal" placeholder="0" value="${fcDec(p.income)}"></div>
     <div class="field"><label>Dépenses par semaine (${esc(sym(f.currency))})</label><input name="expenses" inputmode="decimal" placeholder="vide = mêmes dépenses fixes (${esc(fmtCur(fcRecurring(), f.currency, true))})" value="${fcHasValue(p.expenses) ? fcDec(p.expenses) || '0' : ''}"></div>
     <p class="muted" style="font-size:13px;margin:0">Les semaines couvertes par la phase utilisent ces montants, sauf si vous saisissez vos heures pour une semaine précise.</p>`;
   const { form } = openSheet(isNew ? 'Nouvelle phase' : 'Modifier la phase', body, {
@@ -460,10 +465,14 @@ function fcWireEntryPreview(form, totalSel) {
     for (const j of f.jobs) {
       const r = rows.find((x) => x.job.id === j.id);
       const el = $(`[data-net="${j.id}"]`, form);
-      if (el) el.innerHTML = r ? `Net ≈ ${fcMoney(r.net)} (impôt ${fcMoney(r.tax)}${j.withheld ? '' : ', à provisionner'})` : '';
+      if (el) el.innerHTML = r ? `Net ≈ ${fcMoney(r.net)} · sur le compte ${fcMoney(r.bank)}${j.withheld ? '' : ` (impôt ${fcMoney(r.tax)} à payer plus tard)`}` : '';
     }
     const t = $(totalSel, form);
-    if (t) t.innerHTML = rows.length ? `${fcMoney(rows.reduce((s, r) => s + r.net, 0))} net · ${fcFmtH(rows.reduce((s, r) => s + r.hours, 0))}` : '—';
+    if (t) {
+      const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+      t.innerHTML = rows.length
+        ? `<div>${fcMoney(sum('bank'))} sur le compte</div><div class="sub">brut ${fcMoney(sum('gross'))} · net ${fcMoney(sum('net'))} · ${fcFmtH(sum('hours'))}</div>` : '—';
+    }
   };
   form.addEventListener('input', refresh);
   refresh();
@@ -481,7 +490,7 @@ function fcWeekSheet(key) {
     ${note ? `<p class="muted" style="font-size:13px;margin:0">${note}</p>` : ''}
     <p class="muted" style="font-size:13px;margin:0">Une semaine saisie remplace l'estimation : indiquez tous vos boulots de la semaine.</p>
     ${fcEntryFields(w.entries)}
-    <div class="card" style="margin:0"><div class="row" style="padding:4px 0"><div class="main"><div class="title">Total net de la semaine</div></div><div class="amount" data-total>—</div></div>
+    <div class="card" style="margin:0"><div class="row" style="padding:4px 0"><div class="main"><div class="title">Total de la semaine</div></div><div class="amount" data-total>—</div></div>
       <div class="row" style="padding:4px 0"><div class="main"><div class="title">Dépenses fixes</div></div><div class="amount">${fcMoney(plan.expenses)}</div></div></div>
     <div class="field"><label>Mis de côté (réel, ${esc(sym(f.currency))})</label><input name="saved" inputmode="decimal" placeholder="vide = pas encore fait" value="${fcHasValue(w.saved) ? String(w.saved).replace('.', ',') : ''}"></div>
     <button class="btn secondary block" type="button" data-fill-typical>Remplir avec la semaine type</button>`;
@@ -512,7 +521,7 @@ function fcTypicalSheet() {
   const body = `
     <p class="muted" style="font-size:13px;margin:0">Vos heures et gains bruts habituels sur une semaine normale. Ils servent pour toutes les semaines où vous n'avez rien saisi.</p>
     ${fcEntryFields(f.typical)}
-    <div class="card" style="margin:0"><div class="row" style="padding:4px 0"><div class="main"><div class="title">Net par semaine</div></div><div class="amount" data-total>—</div></div></div>`;
+    <div class="card" style="margin:0"><div class="row" style="padding:4px 0"><div class="main"><div class="title">Total par semaine</div></div><div class="amount" data-total>—</div></div></div>`;
   const { form } = openSheet('Semaine type', body, {
     onSubmit(fd) { f.typical = fcReadEntries(fd); save(); render(); toast('Semaine type enregistrée'); },
   });

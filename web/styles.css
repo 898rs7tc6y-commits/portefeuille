@@ -305,3 +305,5 @@ details.perf-line > summary.row { border-bottom: 0; }
 .tabbar button span { white-space: nowrap; }
 .row .mini-btn { flex: none; min-width: 34px; height: 34px; border-radius: 50%; padding: 0; font-size: 16px; }
 .row .amount .sub { white-space: nowrap; }
+.row[data-fc="edit-week"] .title, .row[data-fc="edit-week"] .sub { white-space: normal; }
+.row[data-fc="edit-week"] .amount .sub { white-space: nowrap; }
